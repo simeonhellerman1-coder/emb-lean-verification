@@ -6186,8 +6186,11 @@ theorem tp07_unit_integral_proved : UnitIntegralComparison := by
     (integrable_const D : Integrable (fun _ : ℝ => D) μ) (by
       filter_upwards [hp] with x hx
       simpa only [Real.norm_eq_abs] using hx)
-  rw [integral_sub hg hh, integral_const, hm] at hb
-  simpa [Real.norm_eq_abs, μ, S] using hb
+  rw [integral_sub hg hh, integral_const] at hb
+  have hreal : μ.real Set.univ = 1 := by
+    simp [Measure.real, hm]
+  rw [hreal, one_smul] at hb
+  simpa only [Real.norm_eq_abs] using hb
 
 theorem tp07_center_transport (P : HalfLineDensity) (n : ℕ) :
     MacM.ST.M02.center P n =
@@ -6197,7 +6200,9 @@ theorem tp07_center_transport (P : HalfLineDensity) (n : ℕ) :
   have hr : inverse P ((n : ℝ)+1) = boundary P (n+1) := by
     simpa only [Nat.cast_add,Nat.cast_one] using inverse_boundary P (n+1)
   have h := tp06_weighted_integral P (n : ℝ) ((n : ℝ)+1) hs ht id measurable_id
-  rw [inverse_boundary, hr, integral_Icc_eq_integral_Ico] at h
+  rw [inverse_boundary, hr] at h
+  unfold MacM.ST.M02.center MacM.ST.M02.cell
+  rw [← integral_Icc_eq_integral_Ico]
   exact h.symm
 
 theorem tp07_inverse_cell_integrable (P : HalfLineDensity) (n : ℕ) :

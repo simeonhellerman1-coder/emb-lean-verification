@@ -1,0 +1,43 @@
+name: Lean verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize Lean dependencies
+        run: |
+          curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lake" update
+      - uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+          build: false
+          test: false
+          lint: false
+      - name: Record resolved dependencies
+        run: |
+          mkdir -p verification-logs
+          cp lake-manifest.json verification-logs/
+          git rev-parse HEAD > verification-logs/commit.txt
+      - name: Compile and audit
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p verification-logs
+          { elan --version; lean --version; lake --version; python3 tools/verify_R01_20261127.py && python3 tools/negative_R02.py; } 2>&1 | tee verification-logs/compiler.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: verification-logs/
+          if-no-files-found: warn

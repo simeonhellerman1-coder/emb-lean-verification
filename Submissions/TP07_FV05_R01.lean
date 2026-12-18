@@ -6173,6 +6173,51 @@ def UnitIntegralComparison : Prop :=
     |(∫ s in Icc (n : ℝ) ((n : ℝ)+1), g s ∂volume) -
       (∫ s in Icc (n : ℝ) ((n : ℝ)+1), h s ∂volume)| ≤ D
 
+-- FV05-R01: unit-cell comparison and transported barycenter.
+theorem tp07_unit_integral_proved : UnitIntegralComparison := by
+  intro g h n D hg hh hp
+  let S := Icc (n : ℝ) ((n : ℝ)+1)
+  let μ := volume.restrict S
+  have hm : μ Set.univ = 1 := by
+    simp [μ, S, Measure.restrict_apply, Real.volume_Icc]
+  letI : IsFiniteMeasure μ := ⟨by rw [hm]; exact ENNReal.one_lt_top⟩
+  have hb := norm_integral_le_of_norm_le (μ := μ)
+    (f := fun x => g x-h x)
+    (integrable_const D : Integrable (fun _ : ℝ => D) μ) (by
+      filter_upwards [hp] with x hx
+      simpa only [Real.norm_eq_abs] using hx)
+  rw [integral_sub hg hh, integral_const, hm] at hb
+  simpa [Real.norm_eq_abs, μ, S] using hb
+
+theorem tp07_center_transport (P : HalfLineDensity) (n : ℕ) :
+    MacM.ST.M02.center P n =
+      ∫ s in Icc (n : ℝ) ((n : ℝ)+1), inverse P s ∂volume := by
+  have hs : 0 ≤ (n : ℝ) := Nat.cast_nonneg n
+  have ht : (n : ℝ) ≤ (n : ℝ)+1 := by linarith
+  have hr : inverse P ((n : ℝ)+1) = boundary P (n+1) := by
+    simpa only [Nat.cast_add,Nat.cast_one] using inverse_boundary P (n+1)
+  have h := tp06_weighted_integral P (n : ℝ) ((n : ℝ)+1) hs ht id measurable_id
+  rw [inverse_boundary, hr, integral_Icc_eq_integral_Ico] at h
+  exact h.symm
+
+theorem tp07_inverse_cell_integrable (P : HalfLineDensity) (n : ℕ) :
+    IntegrableOn (inverse P) (Icc (n : ℝ) ((n : ℝ)+1)) volume := by
+  have hs : 0 ≤ (n : ℝ) := Nat.cast_nonneg n
+  have ht : (n : ℝ) ≤ (n : ℝ)+1 := by linarith
+  apply (tp06_weighted_integrable P (n : ℝ) ((n : ℝ)+1) hs ht id measurable_id).mpr
+  apply (Wariorge.ContinuityThermalOutput.local_mul_continuous P.p id _
+    (P.local_integrable _ (inverse_spec P _ (hs.trans ht)).1) continuous_id).mono_set
+  intro x hx
+  exact ⟨(inverse_spec P _ hs).1.trans hx.1,hx.2⟩
+
+theorem tp07_unit_mean_proved : UnitMeanComparison := by
+  intro P Q n d h
+  rw [tp07_center_transport P n, tp07_center_transport Q n]
+  apply tp07_unit_integral_proved _ _ n d
+    (tp07_inverse_cell_integrable P n) (tp07_inverse_cell_integrable Q n)
+  filter_upwards [ae_restrict_mem measurableSet_Icc] with x hx
+  exact h x hx
+
 -- Quantitative response comparison using actual inverse representation.
 -- Standard integral estimates and tangent Lipschitz bound are separate.
 theorem actual_inverse_comparison (P Q : HalfLineDensity) (n : ℕ)
@@ -6940,8 +6985,7 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
       (weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))) P)
     (hnorm : UniformToNorm (weighted P.W E β))
     (hwin : WindowSupport)
-    (hmean : UnitMeanComparison) (hlip : TangentLipschitz)
-    (hint : UnitIntegralComparison)
+    (hlip : TangentLipschitz)
     (hi : InverseIntegrable) (hkb : KernelLocalBound)
     (hclosed : AESubsequence (weighted P.W E β))
     (he : WeakExtraction (weighted P.W E β))
@@ -6966,7 +7010,7 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
   have hinv : ClassicalInverseBridge := classical_inverse_bridge_proved
   obtain ⟨hn,hcl,hcv,hbd,hct,hcp⟩ :=
     normalized_schauder_hypotheses μ hr hm P K hbudget hcum hnorm
-      hinv hwin hmean hlip tp06_inverse_response_proved hint hi hkb hclosed he hc hweak hcont
+      hinv hwin tp07_unit_mean_proved hlip tp06_inverse_response_proved tp07_unit_integral_proved hi hkb hclosed he hc hweak hcont
   exact ⟨hn,hcl,hcv,hbd,hilbertMap μ hr hm D K hbudget,hct,hcp,
     hilbertMap_ae μ hr hm D K hbudget⟩
 

@@ -5791,6 +5791,29 @@ def RowMeas (μ : Measure (J × ℝ)) : Prop :=
   ∀ g : J × ℝ → ℝ, (∀ j, AEMeasurable (fun u => g (j,u)) μh) →
     AEStronglyMeasurable g μ
 
+theorem tp07_rowMeas_proved [Countable J] [MeasurableSingletonClass J]
+    (μ : Measure (J × ℝ)) (ha : RowAE μ) : RowMeas μ := by
+  classical
+  intro g hg
+  let G : J × ℝ → ℝ := fun z => (hg z.1).mk (fun u => g (z.1,u)) z.2
+  have hG : Measurable G := by
+    intro B hB
+    have he : G ⁻¹' B = ⋃ j : J, ({j} : Set J) ×ˢ
+        ((hg j).mk (fun u => g (j,u)) ⁻¹' B) := by
+      ext z
+      simp only [Set.mem_preimage, Set.mem_iUnion, Set.mem_prod, Set.mem_singleton_iff]
+      constructor
+      · intro hz
+        exact ⟨z.1, rfl, hz⟩
+      · rintro ⟨j, hj, hz⟩
+        subst j
+        exact hz
+    rw [he]
+    exact MeasurableSet.iUnion (fun j =>
+      (measurableSet_singleton j).prod ((hg j).measurable_mk hB))
+  have hEq : g =ᵐ[μ] G := (ha _).2 (fun j => (hg j).ae_eq_mk)
+  exact hG.stronglyMeasurable.aestronglyMeasurable.congr hEq.symm
+
 def responseFunction (μ : Measure (J × ℝ))
     (D : Inputs J (region μ)) (K : Kernels J) (f : region μ) (z : J × ℝ) : ℝ :=
   Phi (band D) (positiveWrapper K) f z.1 z.2
@@ -7167,11 +7190,10 @@ open MacM.EMB.C02 MacM.EMB.C02.Hilbert MacM.EMB.C03 MacM.EMB.C04
 open MacM.ST.M03
 
 -- Explicit analytic inputs; no assumed self-map, continuity or compactness.
-theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
+theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J] [MeasurableSingletonClass J]
     (P : NormalizedInputs J) (E : J → ℝ → ℝ) (β : ℝ)
     (hw : Measurable (weight P.W E β))
     (hs : (∑' j, ∫⁻ u, weight P.W E β (j,u) ∂μh) < ⊤)
-    (hm : RowMeas (weighted P.W E β))
     (K : Kernels J)
     (hb : (K.C/8)*(∑' j, ∫ u in Ioi (0 : ℝ), (P.p0 j u-P.W j u)⁻¹ ∂volume) ≤ 1)
     (hcum : CumulativeTest (weighted P.W E β)
@@ -7195,6 +7217,7 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
   let μ := weighted P.W E β
   letI : IsFiniteMeasure μ := finite_from_rows P.W E β tp07_rowTonelli_proved hw hs
   let hr := weighted_rows P.W E β hw tp07_rowAE_proved (fun j => (P.positive j).mono (fun _ h => h.1))
+  let hm : RowMeas μ := tp07_rowMeas_proved μ hr
   let D := normalizedInputs μ hr P
   have hbudget : (K.C/8)*(∑' j, budget (band D) j) ≤ 1 := hb
   have hinv : ClassicalInverseBridge := classical_inverse_bridge_proved

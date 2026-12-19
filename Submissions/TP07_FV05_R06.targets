@@ -11,3 +11,6 @@ MacM.EMB.C03.tp07_cell_support
 MacM.EMB.C03.tp07_center_bounds
 MacM.EMB.C03.tp07_window_support_proved
 MacM.EMB.C03.tp07_inverse_integrable_proved
+MacM.EMB.C03.tp07_ray_slope_bound
+MacM.EMB.C03.tp07_tangent_lipschitz_proved
+MacM.EMB.C03.tp07_kernel_local_bound_proved

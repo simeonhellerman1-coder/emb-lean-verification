@@ -6395,6 +6395,61 @@ def KernelLocalBound : Prop :=
     (∀ u : ℝ, 0 < u → |k2 u| ≤ C) →
     ∀ x : ℝ, 0 < x → ∃ M : ℝ, ∀ y : ℝ, 0 < y → y ≤ x → |k y| ≤ M
 
+theorem tp07_ray_slope_bound (f d : ℝ → ℝ) (B R : ℝ)
+    (hB : 0 ≤ B) (hd : ∀ z : ℝ, 0 < z → HasDerivAt f (d z) z)
+    (hb : ∀ z : ℝ, 0 < z → z ≤ R → |d z| ≤ B)
+    (x y : ℝ) (hx : 0 < x) (hxR : x ≤ R) (hy : 0 < y) (hyR : y ≤ R) :
+    |f x-f y| ≤ B*|x-y| := by
+  have aux : ∀ a b : ℝ, 0 < a → b ≤ R → a < b →
+      |f b-f a| ≤ B*|b-a| := by
+    intro a b ha hb' hab
+    obtain ⟨z,hz,he⟩ := Wariorge.CellTaylor.slope_witness f d a b a b
+      ⟨le_rfl,hab.le⟩ ⟨hab.le,le_rfl⟩ hab
+      (fun z hz => hd z (ha.trans_le hz.1))
+    rw [he,abs_mul]
+    exact mul_le_mul_of_nonneg_right (hb z (ha.trans hz.1) (hz.2.le.trans hb')) (abs_nonneg _)
+  rcases lt_trichotomy x y with h | h | h
+  · simpa only [abs_sub_comm] using aux x y hx hyR h
+  · subst y
+    simp
+  · exact aux y x hy hxR h
+
+theorem tp07_tangent_lipschitz_proved : TangentLipschitz := by
+  intro k k1 k2 C R hC hR h1 h2 hc x y hx hxR hy hyR
+  apply tp07_ray_slope_bound (fun z => k z-k1 1*z) (fun z => k1 z-k1 1)
+    (C*R) R (mul_nonneg hC (by linarith))
+  · intro z hz
+    simpa only [mul_one] using (h1 z hz).sub ((hasDerivAt_id z).const_mul (k1 1))
+  · intro z hz hzR
+    have h := tp07_ray_slope_bound k1 k2 C R hC h2 (fun z hz _ => hc z hz)
+      z 1 hz hzR (by norm_num) hR
+    exact h.trans (mul_le_mul_of_nonneg_left (abs_le.mpr ⟨by linarith,by linarith⟩) hC)
+  · exact hx
+  · exact hxR
+  · exact hy
+  · exact hyR
+
+theorem tp07_kernel_local_bound_proved : KernelLocalBound := by
+  intro k k1 k2 C h1 h2 hc x hx
+  have hC : 0 ≤ C := (abs_nonneg (k2 1)).trans (hc 1 (by norm_num))
+  let R := max 1 x
+  have hR : 1 ≤ R := le_max_left _ _
+  have hxR : x ≤ R := le_max_right _ _
+  refine ⟨C*R*R + |k 1-k1 1| + |k1 1|*R, ?_⟩
+  intro y hy hyx
+  have hyR := hyx.trans hxR
+  have h := tp07_tangent_lipschitz_proved k k1 k2 C R hC hR h1 h2 hc
+    y 1 hy hyR (by norm_num) hR
+  have hd : |y-1| ≤ R := abs_le.mpr ⟨by linarith,by linarith⟩
+  have h' := h.trans (mul_le_mul_of_nonneg_left hd (mul_nonneg hC (by linarith)))
+  calc
+    |k y| = |((k y-k1 1*y)-(k 1-k1 1*1))+(k 1-k1 1*1)+k1 1*y| := by congr 1 <;> ring
+    _ ≤ |(k y-k1 1*y)-(k 1-k1 1*1)|+|k 1-k1 1*1|+|k1 1*y| :=
+      (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
+    _ ≤ C*R*R + |k 1-k1 1| + |k1 1|*R := by
+      rw [mul_one,abs_mul,abs_of_pos hy]
+      exact add_le_add (add_le_add_right h' _) (mul_le_mul_of_nonneg_left hyR (abs_nonneg _))
+
 theorem cells_from_cumulative {J X : Type*} [Countable J]
     (A : DensityBand J X) (K : KernelInputs J) (f : ℕ → X) (g : X)
     (hcum : ∀ j u, 0 ≤ u → Tendsto (fun m => cumulative (A.p (f m) j).p u)
@@ -7072,8 +7127,6 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
     (hcum : CumulativeTest (weighted P.W E β)
       (weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))) P)
     (hnorm : UniformToNorm (weighted P.W E β))
-    (hlip : TangentLipschitz)
-    (hkb : KernelLocalBound)
     (hclosed : AESubsequence (weighted P.W E β))
     (he : WeakExtraction (weighted P.W E β))
     (hc : MetricCompactCriterion (weighted P.W E β))
@@ -7097,7 +7150,7 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
   have hinv : ClassicalInverseBridge := classical_inverse_bridge_proved
   obtain ⟨hn,hcl,hcv,hbd,hct,hcp⟩ :=
     normalized_schauder_hypotheses μ hr hm P K hbudget hcum hnorm
-      hinv tp07_window_support_proved tp07_unit_mean_proved hlip tp06_inverse_response_proved tp07_unit_integral_proved tp07_inverse_integrable_proved hkb hclosed he hc hweak hcont
+      hinv tp07_window_support_proved tp07_unit_mean_proved tp07_tangent_lipschitz_proved tp06_inverse_response_proved tp07_unit_integral_proved tp07_inverse_integrable_proved tp07_kernel_local_bound_proved hclosed he hc hweak hcont
   exact ⟨hn,hcl,hcv,hbd,hilbertMap μ hr hm D K hbudget,hct,hcp,
     hilbertMap_ae μ hr hm D K hbudget⟩
 

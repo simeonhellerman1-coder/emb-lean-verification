@@ -19,3 +19,7 @@ MacM.EMB.C02.Hilbert.tp07_rowTonelli_proved
 MacM.EMB.C02.Hilbert.tp07_rowAE_proved
 MacM.EMB.C02.Hilbert.tp07_rowMeas_proved
 MacM.EMB.C03.tp07_uniformToNorm_proved
+MacM.EMB.C03.tp07_windowTest_measurable
+MacM.EMB.C03.tp07_windowTest_bound
+MacM.EMB.C03.tp07_windowTest_memLp
+MacM.EMB.C03.tp07_windowTestLp_ae

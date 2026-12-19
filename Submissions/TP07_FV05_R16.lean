@@ -6611,6 +6611,61 @@ def CumulativeTest {J : Type*} [MeasurableSpace J]
   ∀ j u, 0 ≤ u → ∃ l : H μ →L[ℝ] ℝ, ∃ c : ℝ, ∀ f : region μ,
     cumulative ((band (normalizedInputs μ ha P)).p f j).p u = c+l f.val
 
+def tp07_windowTest {J : Type*} (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ) :
+    J × ℝ → ℝ :=
+  (({j} : Set J) ×ˢ Icc 0 R).indicator
+    (fun z => Real.exp (β * (a j + z.2^2)))
+
+theorem tp07_windowTest_measurable {J : Type*} [MeasurableSpace J]
+    [MeasurableSingletonClass J] (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ) :
+    Measurable (tp07_windowTest a β j R) := by
+  unfold tp07_windowTest
+  exact (Real.continuous_exp.measurable.comp
+    (measurable_const.mul (measurable_const.add (measurable_snd.pow_const 2)))).indicator
+      ((measurableSet_singleton j).prod measurableSet_Icc)
+
+theorem tp07_windowTest_bound {J : Type*} (a : J → ℝ) (β : ℝ)
+    (j : J) (R : ℝ) (z : J × ℝ) :
+    ‖tp07_windowTest a β j R z‖ ≤ Real.exp (|β| * (|a j| + R^2)) := by
+  classical
+  unfold tp07_windowTest
+  by_cases hz : z ∈ ({j} : Set J) ×ˢ Icc 0 R
+  · rw [Set.indicator_of_mem hz, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+    apply Real.exp_le_exp.mpr
+    have h0 : 0 ≤ z.2 := hz.2.1
+    have hR : z.2 ≤ R := hz.2.2
+    have hs : z.2^2 ≤ R^2 := by nlinarith
+    calc
+      β * (a j + z.2^2) ≤ |β * (a j + z.2^2)| := le_abs_self _
+      _ = |β| * |a j + z.2^2| := abs_mul _ _
+      _ ≤ |β| * (|a j| + R^2) := by
+        apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
+        calc
+          |a j + z.2^2| ≤ |a j| + |z.2^2| := abs_add_le _ _
+          _ = |a j| + z.2^2 := by rw [abs_of_nonneg (sq_nonneg _)]
+          _ ≤ |a j| + R^2 := add_le_add_left hs _
+  · rw [Set.indicator_of_notMem hz, norm_zero]
+    exact (Real.exp_pos _).le
+
+theorem tp07_windowTest_memLp {J : Type*} [MeasurableSpace J]
+    [MeasurableSingletonClass J] (μ : Measure (J × ℝ)) [IsFiniteMeasure μ]
+    (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ) :
+    MemLp (tp07_windowTest a β j R) 2 μ :=
+  MemLp.of_bound (tp07_windowTest_measurable a β j R).stronglyMeasurable.aestronglyMeasurable
+    (Real.exp (|β| * (|a j| + R^2)))
+    (Filter.Eventually.of_forall (tp07_windowTest_bound a β j R))
+
+def tp07_windowTestLp {J : Type*} [MeasurableSpace J]
+    [MeasurableSingletonClass J] (μ : Measure (J × ℝ)) [IsFiniteMeasure μ]
+    (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ) : H μ :=
+  (tp07_windowTest_memLp μ a β j R).toLp (tp07_windowTest a β j R)
+
+theorem tp07_windowTestLp_ae {J : Type*} [MeasurableSpace J]
+    [MeasurableSingletonClass J] (μ : Measure (J × ℝ)) [IsFiniteMeasure μ]
+    (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ) :
+    tp07_windowTestLp μ a β j R =ᵐ[μ] tp07_windowTest a β j R :=
+  MemLp.coeFn_toLp _
+
 theorem weak_cumulative {J : Type*} [MeasurableSpace J]
     (μ : Measure (J × ℝ)) (ha : RowAE μ) (P : NormalizedInputs J)
     (ht : CumulativeTest μ ha P) (f : ℕ → region μ) (g : region μ)

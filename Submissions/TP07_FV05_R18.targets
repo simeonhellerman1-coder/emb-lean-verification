@@ -23,3 +23,6 @@ MacM.EMB.C03.tp07_windowTest_measurable
 MacM.EMB.C03.tp07_windowTest_bound
 MacM.EMB.C03.tp07_windowTest_memLp
 MacM.EMB.C03.tp07_windowTestLp_ae
+MacM.EMB.C03.tp07_window_cancel_pointwise
+MacM.EMB.C03.tp07_window_cancel_integrable
+MacM.EMB.C03.tp07_window_cancel_integral

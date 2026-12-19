@@ -6666,6 +6666,77 @@ theorem tp07_windowTestLp_ae {J : Type*} [MeasurableSpace J]
     tp07_windowTestLp μ a β j R =ᵐ[μ] tp07_windowTest a β j R :=
   MemLp.coeFn_toLp _
 
+theorem tp07_window_cancel_pointwise {J : Type*}
+    (W : J → ℝ → ℝ) (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ)
+    (g : J × ℝ → ℝ) (z : J × ℝ) (hW : 0 ≤ W z.1 z.2) :
+    (weight W (fun k v => a k + v^2) β z).toReal *
+        (tp07_windowTest a β j R z * g z) =
+      (({j} : Set J) ×ˢ Icc 0 R).indicator
+        (fun x => W x.1 x.2 * g x) z := by
+  classical
+  by_cases hz : z ∈ ({j} : Set J) ×ˢ Icc 0 R
+  · have hj : z.1 = j := by
+      simpa only [Set.mem_singleton_iff] using hz.1
+    unfold tp07_windowTest weight
+    rw [Set.indicator_of_mem hz, Set.indicator_of_mem hz]
+    rw [ENNReal.toReal_ofReal (mul_nonneg hW (Real.exp_pos _).le)]
+    rw [hj]
+    have hexp : Real.exp (-β * (a j + z.2^2)) *
+        Real.exp (β * (a j + z.2^2)) = 1 := by
+      rw [← Real.exp_add]
+      convert Real.exp_zero using 1 <;> ring
+    calc
+      W j z.2 * Real.exp (-β * (a j + z.2^2)) *
+          (Real.exp (β * (a j + z.2^2)) * g z) =
+        W j z.2 * (Real.exp (-β * (a j + z.2^2)) *
+            Real.exp (β * (a j + z.2^2))) * g z := by ring
+      _ = W j z.2 * g z := by rw [hexp, mul_one]
+  · unfold tp07_windowTest
+    rw [Set.indicator_of_not_mem hz, Set.indicator_of_not_mem hz]
+    simp
+
+theorem tp07_window_cancel_integrable {J : Type*} [MeasurableSpace J]
+    (W : J → ℝ → ℝ) (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ)
+    (g : J × ℝ → ℝ)
+    (hw : Measurable (weight W (fun k v => a k + v^2) β))
+    (hp : ∀ᵐ z ∂(baseMeasure : Measure (J × ℝ)), 0 < W z.1 z.2)
+    (hg : Integrable (fun z => tp07_windowTest a β j R z * g z)
+      (weighted W (fun k v => a k + v^2) β)) :
+    Integrable ((({j} : Set J) ×ˢ Icc 0 R).indicator
+        (fun z => W z.1 z.2 * g z)) (baseMeasure : Measure (J × ℝ)) := by
+  have hfin : ∀ᵐ z ∂(baseMeasure : Measure (J × ℝ)),
+        weight W (fun k v => a k + v^2) β z < ⊤ :=
+    Filter.Eventually.of_forall (fun z => by
+        unfold weight
+        exact ENNReal.ofReal_lt_top)
+  unfold weighted at hg
+  have hi := (integrable_withDensity_iff_integrable_smul' hw hfin).mp hg
+  apply hi.congr
+  filter_upwards [hp] with z hz
+  rw [smul_eq_mul]
+  exact tp07_window_cancel_pointwise W a β j R g z hz.le
+
+theorem tp07_window_cancel_integral {J : Type*} [MeasurableSpace J]
+    (W : J → ℝ → ℝ) (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ)
+    (g : J × ℝ → ℝ)
+    (hw : Measurable (weight W (fun k v => a k + v^2) β))
+    (hp : ∀ᵐ z ∂(baseMeasure : Measure (J × ℝ)), 0 < W z.1 z.2) :
+    (∫ z, tp07_windowTest a β j R z * g z
+      ∂weighted W (fun k v => a k + v^2) β) =
+    ∫ z, (({j} : Set J) ×ˢ Icc 0 R).indicator
+      (fun x => W x.1 x.2 * g x) z ∂(baseMeasure : Measure (J × ℝ)) := by
+  have hfin : ∀ᵐ z ∂(baseMeasure : Measure (J × ℝ)),
+        weight W (fun k v => a k + v^2) β z < ⊤ :=
+    Filter.Eventually.of_forall (fun z => by
+        unfold weight
+        exact ENNReal.ofReal_lt_top)
+  unfold weighted
+  rw [integral_withDensity_eq_integral_toReal_smul hw hfin]
+  apply integral_congr_ae
+  filter_upwards [hp] with z hz
+  rw [smul_eq_mul]
+  exact tp07_window_cancel_pointwise W a β j R g z hz.le
+
 theorem weak_cumulative {J : Type*} [MeasurableSpace J]
     (μ : Measure (J × ℝ)) (ha : RowAE μ) (P : NormalizedInputs J)
     (ht : CumulativeTest μ ha P) (f : ℕ → region μ) (g : region μ)

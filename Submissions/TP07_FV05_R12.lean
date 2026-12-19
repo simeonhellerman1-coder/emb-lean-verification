@@ -5641,6 +5641,17 @@ variable {J : Type*} [MeasurableSpace J]
 
 def baseMeasure : Measure (J × ℝ) := Measure.count.prod μh
 
+theorem tp07_baseMeasure_rows :
+    (baseMeasure : Measure (J × ℝ)) =
+      Measure.sum (fun j : J =>
+        Measure.map (Prod.mk j) μh) := by
+  letI : SFinite μh := by
+    unfold μh
+    infer_instance
+  unfold baseMeasure Measure.count
+  rw [Measure.prod_sum_left]
+  simp only [Measure.dirac_prod]
+
 def weight (W : J → ℝ → ℝ) (E : J → ℝ → ℝ) (β : ℝ)
     (z : J × ℝ) : ℝ≥0∞ := ENNReal.ofReal (W z.1 z.2 * Real.exp (-β*E z.1 z.2))
 
@@ -5797,6 +5808,15 @@ def RowTonelli : Prop :=
   ∀ g : J × ℝ → ℝ≥0∞, Measurable g →
     (∫⁻ z, g z ∂(baseMeasure : Measure (J × ℝ))) =
       ∑' j, ∫⁻ u, g (j,u) ∂μh
+
+theorem tp07_rowTonelli_proved :
+    RowTonelli (J := J) := by
+  intro g hg
+  rw [tp07_baseMeasure_rows]
+  rw [lintegral_sum_measure]
+  apply tsum_congr
+  intro j
+  exact lintegral_map hg measurable_prodMk_left
 
 theorem finite_from_rows (W E : J → ℝ → ℝ) (β : ℝ)
     (ht : RowTonelli (J := J)) (hm : Measurable (weight W E β))
@@ -7119,7 +7139,7 @@ open MacM.ST.M03
 -- Explicit analytic inputs; no assumed self-map, continuity or compactness.
 theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
     (P : NormalizedInputs J) (E : J → ℝ → ℝ) (β : ℝ)
-    (ht : RowTonelli (J := J)) (hw : Measurable (weight P.W E β))
+    (hw : Measurable (weight P.W E β))
     (hs : (∑' j, ∫⁻ u, weight P.W E β (j,u) ∂μh) < ⊤)
     (ha : RowAE (baseMeasure : Measure (J × ℝ)))
     (hm : RowMeas (weighted P.W E β))
@@ -7144,7 +7164,7 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
           (weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))) P) K f := by
   dsimp only
   let μ := weighted P.W E β
-  letI : IsFiniteMeasure μ := finite_from_rows P.W E β ht hw hs
+  letI : IsFiniteMeasure μ := finite_from_rows P.W E β tp07_rowTonelli_proved hw hs
   let hr := weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))
   let D := normalizedInputs μ hr P
   have hbudget : (K.C/8)*(∑' j, budget (band D) j) ≤ 1 := hb

@@ -5757,6 +5757,36 @@ theorem encodeBounded_mem (μ : Measure Ω) [IsFiniteMeasure μ]
 def RowAE (μ : Measure (J × ℝ)) : Prop :=
   ∀ P : J × ℝ → Prop, (∀ᵐ z ∂μ, P z) ↔ ∀ j, ∀ᵐ u ∂μh, P (j,u)
 
+theorem tp07_rowAE_proved [Countable J] :
+    RowAE (baseMeasure : Measure (J × ℝ)) := by
+  intro P
+  rw [tp07_baseMeasure_rows, Measure.ae_sum_iff]
+  constructor
+  · intro h j
+    exact ae_of_ae_map measurable_prodMk_left.aemeasurable (h j)
+  · intro h
+    have hall : ∀ᵐ u ∂μh, ∀ j, P (j,u) := ae_all_iff.mpr h
+    let N : Set ℝ := {u | ¬ ∀ j, P (j,u)}
+    have hN : μh N = 0 := ae_iff.mp hall
+    let M := toMeasurable μh N
+    have hM : μh M = 0 := (measure_toMeasurable N).trans hN
+    have hm : MeasurableSet M := measurableSet_toMeasurable μh N
+    have hsub : N ⊆ M := subset_toMeasurable μh N
+    have hae : ∀ᵐ u ∂μh, u ∉ M := by
+      rw [ae_iff]
+      simpa only [not_not, Set.setOf_mem_eq] using hM
+    intro j
+    have hc : MeasurableSet {z : J × ℝ | z.2 ∉ M} :=
+      measurable_snd hm.compl
+    have ht : ∀ᵐ z ∂Measure.map (Prod.mk j) μh, z.2 ∉ M :=
+      (ae_map_iff measurable_prodMk_left.aemeasurable hc).2 hae
+    filter_upwards [ht] with z hz
+    by_contra hn
+    apply hz
+    apply hsub
+    intro hp
+    exact hn (hp z.1)
+
 def RowMeas (μ : Measure (J × ℝ)) : Prop :=
   ∀ g : J × ℝ → ℝ, (∀ j, AEMeasurable (fun u => g (j,u)) μh) →
     AEStronglyMeasurable g μ
@@ -7141,12 +7171,11 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
     (P : NormalizedInputs J) (E : J → ℝ → ℝ) (β : ℝ)
     (hw : Measurable (weight P.W E β))
     (hs : (∑' j, ∫⁻ u, weight P.W E β (j,u) ∂μh) < ⊤)
-    (ha : RowAE (baseMeasure : Measure (J × ℝ)))
     (hm : RowMeas (weighted P.W E β))
     (K : Kernels J)
     (hb : (K.C/8)*(∑' j, ∫ u in Ioi (0 : ℝ), (P.p0 j u-P.W j u)⁻¹ ∂volume) ≤ 1)
     (hcum : CumulativeTest (weighted P.W E β)
-      (weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))) P)
+      (weighted_rows P.W E β hw tp07_rowAE_proved (fun j => (P.positive j).mono (fun _ h => h.1))) P)
     (hnorm : UniformToNorm (weighted P.W E β))
     (hclosed : AESubsequence (weighted P.W E β))
     (he : WeakExtraction (weighted P.W E β))
@@ -7161,11 +7190,11 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
       IsCompact (Set.range (fun f => (T f).val)) ∧
       ∀ f : region μ, (fun z => (T f).val z) =ᵐ[μ]
         responseFunction μ (normalizedInputs μ
-          (weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))) P) K f := by
+          (weighted_rows P.W E β hw tp07_rowAE_proved (fun j => (P.positive j).mono (fun _ h => h.1))) P) K f := by
   dsimp only
   let μ := weighted P.W E β
   letI : IsFiniteMeasure μ := finite_from_rows P.W E β tp07_rowTonelli_proved hw hs
-  let hr := weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))
+  let hr := weighted_rows P.W E β hw tp07_rowAE_proved (fun j => (P.positive j).mono (fun _ h => h.1))
   let D := normalizedInputs μ hr P
   have hbudget : (K.C/8)*(∑' j, budget (band D) j) ≤ 1 := hb
   have hinv : ClassicalInverseBridge := classical_inverse_bridge_proved

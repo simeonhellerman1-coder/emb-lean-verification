@@ -6772,6 +6772,58 @@ theorem tp07_window_row_isolation {J : Type*} [MeasurableSpace J]
   simp_rw [hrow]
   simp
 
+def tp07_windowFunctional {J : Type*} [MeasurableSpace J]
+    [MeasurableSingletonClass J]
+    (μ : Measure (J × ℝ)) [IsFiniteMeasure μ]
+    (a : J → ℝ) (β : ℝ) (j : J) (R : ℝ) :
+    H μ →L[ℝ] ℝ :=
+  innerSL ℝ (tp07_windowTestLp μ a β j R)
+
+theorem tp07_windowFunctional_pairing
+    {J : Type*} [MeasurableSpace J]
+    [MeasurableSingletonClass J]
+    (W : J → ℝ → ℝ) (a : J → ℝ) (β : ℝ)
+    [IsFiniteMeasure (weighted W (fun k v => a k + v^2) β)]
+    (j : J) (R : ℝ)
+    (hw : Measurable (weight W (fun k v => a k + v^2) β))
+    (hW : Measurable (fun z : J × ℝ => W z.1 z.2))
+    (hp : ∀ᵐ z ∂(baseMeasure : Measure (J × ℝ)), 0 < W z.1 z.2)
+    (f : region (weighted W (fun k v => a k + v^2) β)) :
+    tp07_windowFunctional (weighted W (fun k v => a k + v^2) β)
+      a β j R f.val =
+    ∫ u in Icc 0 R, W j u *
+      representative (weighted W (fun k v => a k + v^2) β) f (j,u) ∂μh := by
+  let μ := weighted W (fun k v => a k + v^2) β
+  let q := tp07_windowTestLp μ a β j R
+  let g := representative μ f
+  have hq := tp07_windowTestLp_ae μ a β j R
+  have hf := representative_ae μ f
+  have hae :
+      (fun z => ⟪q z, f.val z⟫_ℝ) =ᵐ[μ]
+      (fun z => tp07_windowTest a β j R z * g z) := by
+    filter_upwards [hq, hf] with z hzq hzf
+    change q z = _ at hzq
+    change f.val z = g z at hzf
+    rw [hzq, hzf, Real.inner_apply]
+    <;> ring
+  have hi :
+      Integrable (fun z => tp07_windowTest a β j R z * g z) μ :=
+    (MeasureTheory.L2.integrable_inner q f.val).congr hae
+  have hib := tp07_window_cancel_integrable W a β j R g hw hp hi
+  unfold tp07_windowFunctional
+  rw [innerSL_apply, MeasureTheory.L2.inner_def]
+  calc
+    _ = ∫ z, tp07_windowTest a β j R z * g z ∂μ :=
+      integral_congr_ae hae
+    _ = ∫ z, (({j} : Set J) ×ˢ Icc 0 R).indicator
+          (fun x => W x.1 x.2 * g x) z
+          ∂(baseMeasure : Measure (J × ℝ)) :=
+      tp07_window_cancel_integral W a β j R g hw hp
+    _ = _ :=
+      tp07_window_row_isolation j R
+        (fun x => W x.1 x.2 * g x)
+        (hW.mul (representative_measurable μ f)) hib
+
 theorem weak_cumulative {J : Type*} [MeasurableSpace J]
     (μ : Measure (J × ℝ)) (ha : RowAE μ) (P : NormalizedInputs J)
     (ht : CumulativeTest μ ha P) (f : ℕ → region μ) (g : region μ)

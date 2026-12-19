@@ -6304,6 +6304,89 @@ def InverseIntegrable : Prop :=
     IntegrableOn (fun s => k (inverse P s)-b*inverse P s)
       (Icc (n : ℝ) ((n : ℝ)+1)) volume
 
+theorem tp07_inverse_positive (P : HalfLineDensity) (s : ℝ) (hs : 0 < s) :
+    0 < inverse P s := by
+  obtain ⟨hn,he⟩ := inverse_spec P s hs.le
+  by_contra! h
+  rw [le_antisymm h hn, cumulative_zero] at he
+  linarith
+
+theorem tp07_cell_support (P : HalfLineDensity) (n : ℕ) :
+    ∀ᵐ s ∂(volume.restrict (Icc (n : ℝ) ((n : ℝ)+1))),
+      s ∈ Icc (n : ℝ) ((n : ℝ)+1) ∧
+      0 < inverse P s ∧ inverse P s ≤ boundary P (n+1) := by
+  let S := Icc (n : ℝ) ((n : ℝ)+1)
+  have hz : (volume.restrict S) {0} = 0 := by
+    rw [Measure.restrict_apply (measurableSet_singleton _)]
+    exact measure_mono_null (inter_subset_left) (by simp)
+  have hn : ∀ᵐ s ∂(volume.restrict S), s ≠ 0 := by
+    rw [ae_iff]
+    simpa using hz
+  filter_upwards [ae_restrict_mem (μ := volume) (s := S) measurableSet_Icc, hn] with s hs hne
+  have hs0 : 0 ≤ s := (Nat.cast_nonneg n).trans hs.1
+  have hb := inverse_mono P s ((n : ℝ)+1) hs0 hs.2
+  have hr : inverse P ((n : ℝ)+1) = boundary P (n+1) := by
+    simpa only [Nat.cast_add,Nat.cast_one] using inverse_boundary P (n+1)
+  exact ⟨hs,tp07_inverse_positive P s (lt_of_le_of_ne hs0 (Ne.symm hne)),hb.trans_eq hr⟩
+
+theorem tp07_center_bounds (P : HalfLineDensity) (n : ℕ) :
+    0 < MacM.ST.M02.center P n ∧ MacM.ST.M02.center P n ≤ boundary P (n+1) := by
+  let S := Icc (n : ℝ) ((n : ℝ)+1)
+  let μ := volume.restrict S
+  have hm : μ Set.univ = 1 := by
+    simp [μ, S, Measure.restrict_apply, Real.volume_Icc]
+  letI : IsProbabilityMeasure μ := ⟨hm⟩
+  have hi : Integrable (inverse P) μ := tp07_inverse_cell_integrable P n
+  have hp : ∀ᵐ s ∂μ, 0 < inverse P s := by
+    filter_upwards [tp07_cell_support P n] with s hs
+    exact hs.2.1
+  have hb : ∀ᵐ s ∂μ, inverse P s ≤ boundary P (n+1) := by
+    filter_upwards [tp07_cell_support P n] with s hs
+    exact hs.2.2
+  rw [tp07_center_transport]
+  constructor
+  · have hn : 0 ≤ᵐ[μ] inverse P := hp.mono (fun _ h => h.le)
+    have hnn := integral_nonneg_of_ae hn
+    by_contra! hle
+    have he : (∫ s, inverse P s ∂μ) = 0 := le_antisymm hle hnn
+    have hz := (integral_eq_zero_iff_of_nonneg_ae hn hi).mp he
+    have hf : ∀ᵐ s ∂μ, False := by
+      filter_upwards [hp,hz] with s hs heq
+      exact (ne_of_gt hs) heq
+    have hzero : μ Set.univ = 0 := by simpa [ae_iff] using hf
+    rw [hm] at hzero
+    exact one_ne_zero hzero
+  · have h := integral_mono_ae hi (integrable_const (boundary P (n+1))) hb
+    rw [integral_const] at h
+    have hr : μ.real Set.univ = 1 := by simp [Measure.real, hm]
+    rwa [hr, one_smul] at h
+
+theorem tp07_window_support_proved : WindowSupport := by
+  intro P Q n R hP hQ
+  obtain ⟨hp,hp'⟩ := tp07_center_bounds P n
+  obtain ⟨hq,hq'⟩ := tp07_center_bounds Q n
+  refine ⟨⟨hp,hp'.trans hP⟩,⟨hq,hq'.trans hQ⟩,?_⟩
+  filter_upwards [tp07_cell_support P n,tp07_cell_support Q n] with s hs ht
+  exact ⟨hs.1,hs.2.1,hs.2.2.trans hP,ht.2.1,ht.2.2.trans hQ⟩
+
+theorem tp07_inverse_integrable_proved : InverseIntegrable := by
+  intro P n k b hk hc hb
+  let S := Icc (n : ℝ) ((n : ℝ)+1)
+  let μ := volume.restrict S
+  have hm : μ Set.univ = 1 := by
+    simp [μ, S, Measure.restrict_apply, Real.volume_Icc]
+  letI : IsFiniteMeasure μ := ⟨by rw [hm]; exact ENNReal.one_lt_top⟩
+  have hpos : 0 < boundary P (n+1) :=
+    (boundary_spec P n).1.trans_lt (boundary_strictMono P (Nat.lt_succ_self n))
+  obtain ⟨M,hM⟩ := hb _ hpos
+  have hi : Integrable (fun s => k (inverse P s)) μ := by
+    apply (integrable_const M : Integrable (fun _ : ℝ => M) μ).mono'
+      (hk.comp (tp06_inverse_measurable P)).aestronglyMeasurable
+    filter_upwards [tp07_cell_support P n] with s hs
+    rw [Real.norm_eq_abs]
+    exact hM _ hs.2.1 hs.2.2
+  exact hi.sub ((tp07_inverse_cell_integrable P n).const_mul b)
+
 -- Standard consequence of the mean-value theorem on the positive ray.
 def KernelLocalBound : Prop :=
   ∀ (k k1 k2 : ℝ → ℝ) (C : ℝ),
@@ -6989,9 +7072,8 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
     (hcum : CumulativeTest (weighted P.W E β)
       (weighted_rows P.W E β hw ha (fun j => (P.positive j).mono (fun _ h => h.1))) P)
     (hnorm : UniformToNorm (weighted P.W E β))
-    (hwin : WindowSupport)
     (hlip : TangentLipschitz)
-    (hi : InverseIntegrable) (hkb : KernelLocalBound)
+    (hkb : KernelLocalBound)
     (hclosed : AESubsequence (weighted P.W E β))
     (he : WeakExtraction (weighted P.W E β))
     (hc : MetricCompactCriterion (weighted P.W E β))
@@ -7015,7 +7097,7 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J]
   have hinv : ClassicalInverseBridge := classical_inverse_bridge_proved
   obtain ⟨hn,hcl,hcv,hbd,hct,hcp⟩ :=
     normalized_schauder_hypotheses μ hr hm P K hbudget hcum hnorm
-      hinv hwin tp07_unit_mean_proved hlip tp06_inverse_response_proved tp07_unit_integral_proved hi hkb hclosed he hc hweak hcont
+      hinv tp07_window_support_proved tp07_unit_mean_proved hlip tp06_inverse_response_proved tp07_unit_integral_proved tp07_inverse_integrable_proved hkb hclosed he hc hweak hcont
   exact ⟨hn,hcl,hcv,hbd,hilbertMap μ hr hm D K hbudget,hct,hcp,
     hilbertMap_ae μ hr hm D K hbudget⟩
 

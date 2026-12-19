@@ -6737,6 +6737,41 @@ theorem tp07_window_cancel_integral {J : Type*} [MeasurableSpace J]
   rw [smul_eq_mul]
   exact tp07_window_cancel_pointwise W a β j R g z hz.le
 
+theorem tp07_window_row_isolation {J : Type*} [MeasurableSpace J]
+    [MeasurableSingletonClass J] (j : J) (R : ℝ)
+    (F : J × ℝ → ℝ) (hF : Measurable F)
+    (hi : Integrable ((({j} : Set J) ×ˢ Icc 0 R).indicator F)
+      (baseMeasure : Measure (J × ℝ))) :
+    (∫ z, (({j} : Set J) ×ˢ Icc 0 R).indicator F z
+      ∂(baseMeasure : Measure (J × ℝ))) =
+      ∫ u in Icc 0 R, F (j,u) ∂μh := by
+  classical
+  let G := (({j} : Set J) ×ˢ Icc 0 R).indicator F
+  have hG : Measurable G :=
+    hF.indicator ((measurableSet_singleton j).prod measurableSet_Icc)
+  change (∫ z, G z ∂(baseMeasure : Measure (J × ℝ))) = _
+  change Integrable G (baseMeasure : Measure (J × ℝ)) at hi
+  rw [tp07_baseMeasure_rows] at hi ⊢
+  rw [integral_sum_measure hi]
+  have hrow (k : J) :
+      (∫ z, G z ∂Measure.map (Prod.mk k) μh) =
+        if k = j then (∫ u in Icc 0 R, F (j,u) ∂μh) else 0 := by
+    rw [integral_map_of_stronglyMeasurable measurable_prodMk_left
+      hG.stronglyMeasurable]
+    by_cases hk : k = j
+    · subst k
+      rw [if_pos rfl, ← integral_indicator measurableSet_Icc]
+      apply integral_congr_ae
+      exact Filter.Eventually.of_forall (fun u => by
+        by_cases hu : u ∈ Icc (0 : ℝ) R <;> simp [G, hu])
+    · rw [if_neg hk]
+      have hz : (fun u : ℝ => G (k,u)) = fun _ => 0 := by
+        funext u
+        simp [G, hk]
+      rw [hz, integral_zero]
+  simp_rw [hrow]
+  simp
+
 theorem weak_cumulative {J : Type*} [MeasurableSpace J]
     (μ : Measure (J × ℝ)) (ha : RowAE μ) (P : NormalizedInputs J)
     (ht : CumulativeTest μ ha P) (f : ℕ → region μ) (g : region μ)

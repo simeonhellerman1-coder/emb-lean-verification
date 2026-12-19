@@ -6629,6 +6629,25 @@ def UniformToNorm {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) : Prop :=
   ∀ e : ℝ, 0 < e → ∃ d : ℝ, 0 < d ∧ ∀ x y : H μ,
     (∀ᵐ z ∂μ, |x z-y z| ≤ d) → dist x y < e
 
+theorem tp07_uniformToNorm_proved {Ω : Type*} [MeasurableSpace Ω]
+    (μ : Measure Ω) [IsFiniteMeasure μ] : UniformToNorm μ := by
+  intro e he
+  let A : ℝ := (measureUnivNNReal μ : ℝ) ^ ((2 : ℝ≥0∞).toReal)⁻¹
+  have hA : 0 ≤ A := Real.rpow_nonneg (by positivity) _
+  let d : ℝ := e / (1 + A)
+  have hd : 0 < d := div_pos he (by linarith)
+  refine ⟨d, hd, ?_⟩
+  intro x y hxy
+  have hb : ∀ᵐ z ∂μ, ‖(x - y) z‖ ≤ d := by
+    filter_upwards [Lp.coeFn_sub x y, hxy] with z hz h
+    change (x - y) z = x z - y z at hz
+    rw [hz, Real.norm_eq_abs]
+    exact h
+  have hn : ‖x - y‖ ≤ A * d := Lp.norm_le_of_ae_bound hd.le hb
+  have hmul : d * (1 + A) = e := div_mul_cancel₀ e (by linarith)
+  rw [dist_eq_norm]
+  nlinarith
+
 theorem weak_to_strong {J : Type*} [MeasurableSpace J] [Countable J]
     (μ : Measure (J × ℝ)) [IsFiniteMeasure μ]
     (ha : RowAE μ) (hm : RowMeas μ) (P : NormalizedInputs J) (K : Kernels J)
@@ -7198,7 +7217,6 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J] [Meas
     (hb : (K.C/8)*(∑' j, ∫ u in Ioi (0 : ℝ), (P.p0 j u-P.W j u)⁻¹ ∂volume) ≤ 1)
     (hcum : CumulativeTest (weighted P.W E β)
       (weighted_rows P.W E β hw tp07_rowAE_proved (fun j => (P.positive j).mono (fun _ h => h.1))) P)
-    (hnorm : UniformToNorm (weighted P.W E β))
     (hclosed : AESubsequence (weighted P.W E β))
     (he : WeakExtraction (weighted P.W E β))
     (hc : MetricCompactCriterion (weighted P.W E β))
@@ -7222,7 +7240,7 @@ theorem weighted_certificate {J : Type*} [MeasurableSpace J] [Countable J] [Meas
   have hbudget : (K.C/8)*(∑' j, budget (band D) j) ≤ 1 := hb
   have hinv : ClassicalInverseBridge := classical_inverse_bridge_proved
   obtain ⟨hn,hcl,hcv,hbd,hct,hcp⟩ :=
-    normalized_schauder_hypotheses μ hr hm P K hbudget hcum hnorm
+    normalized_schauder_hypotheses μ hr hm P K hbudget hcum (tp07_uniformToNorm_proved μ)
       hinv tp07_window_support_proved tp07_unit_mean_proved tp07_tangent_lipschitz_proved tp06_inverse_response_proved tp07_unit_integral_proved tp07_inverse_integrable_proved tp07_kernel_local_bound_proved hclosed he hc hweak hcont
   exact ⟨hn,hcl,hcv,hbd,hilbertMap μ hr hm D K hbudget,hct,hcp,
     hilbertMap_ae μ hr hm D K hbudget⟩

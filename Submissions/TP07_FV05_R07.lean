@@ -6435,7 +6435,7 @@ theorem tp07_kernel_local_bound_proved : KernelLocalBound := by
   let R := max 1 x
   have hR : 1 ≤ R := le_max_left _ _
   have hxR : x ≤ R := le_max_right _ _
-  refine ⟨C*R*R + |k 1-k1 1| + |k1 1|*R, ?_⟩
+  refine ⟨C*R*R + |k 1-k1 1| + |k1 1| * R, ?_⟩
   intro y hy hyx
   have hyR := hyx.trans hxR
   have h := tp07_tangent_lipschitz_proved k k1 k2 C R hC hR h1 h2 hc
@@ -6446,7 +6446,7 @@ theorem tp07_kernel_local_bound_proved : KernelLocalBound := by
     |k y| = |((k y-k1 1*y)-(k 1-k1 1*1))+(k 1-k1 1*1)+k1 1*y| := by congr 1 <;> ring
     _ ≤ |(k y-k1 1*y)-(k 1-k1 1*1)|+|k 1-k1 1*1|+|k1 1*y| :=
       (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
-    _ ≤ C*R*R + |k 1-k1 1| + |k1 1|*R := by
+    _ ≤ C*R*R + |k 1-k1 1| + |k1 1| * R := by
       rw [mul_one,abs_mul,abs_of_pos hy]
       exact add_le_add (add_le_add_right h' _) (mul_le_mul_of_nonneg_left hyR (abs_nonneg _))
 

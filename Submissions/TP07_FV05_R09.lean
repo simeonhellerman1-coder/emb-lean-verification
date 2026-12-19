@@ -6448,6 +6448,7 @@ theorem tp07_kernel_local_bound_proved : KernelLocalBound := by
       (abs_add_le _ _).trans (add_le_add_right (abs_add_le _ _) _)
     _ ≤ C*R*R + |k 1-k1 1| + |k1 1| * R := by
       rw [mul_one,abs_mul,abs_of_pos hy]
+      simp only [mul_one] at h'
       exact add_le_add (add_le_add_right h' _) (mul_le_mul_of_nonneg_left hyR (abs_nonneg _))
 
 theorem cells_from_cumulative {J X : Type*} [Countable J]

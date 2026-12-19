@@ -6642,9 +6642,9 @@ theorem tp07_windowTest_bound {J : Type*} (a : J → ℝ) (β : ℝ)
         apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
         calc
           |a j + z.2^2| ≤ |a j| + |z.2^2| := abs_add_le _ _
-          _ = |a j| + z.2^2 := by rw [abs_of_nonneg (sq_nonneg _)]
+          _ = |a j| + z.2^2 := by rw [abs_of_nonneg (sq_nonneg z.2)]
           _ ≤ |a j| + R^2 := add_le_add_left hs _
-  · rw [Set.indicator_of_notMem hz, norm_zero]
+  · rw [Set.indicator_of_not_mem hz, norm_zero]
     exact (Real.exp_pos _).le
 
 theorem tp07_windowTest_memLp {J : Type*} [MeasurableSpace J]

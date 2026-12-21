@@ -3,6 +3,18 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Verification scope
+        type: choice
+        options:
+          - revision
+          - historical
+        default: revision
+      revision:
+        description: Submission basename (without extension)
+        type: string
+        default: TP08_A11_3_R01
 permissions:
   contents: read
 jobs:
@@ -13,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Initialize Lean dependencies
         run: |
           curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
@@ -31,10 +44,41 @@ jobs:
           git rev-parse HEAD > verification-logs/commit.txt
       - name: Compile and audit
         shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSH_BASE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MODE: ${{ inputs.mode }}
+          REVISION: ${{ inputs.revision }}
         run: |
           set -o pipefail
           mkdir -p verification-logs
-          { elan --version; lean --version; lake --version; python3 tools/verify_R01_20261127.py && python3 tools/negative_R02.py; } 2>&1 | tee verification-logs/compiler.txt
+          {
+            elan --version
+            lean --version
+            lake --version
+            positive=0
+            negative=0
+            case "$EVENT" in
+              push)
+                python3 tools/verify_R01_20261127.py --changed-from "$PUSH_BASE" || positive=$?
+                ;;
+              pull_request)
+                python3 tools/verify_R01_20261127.py --changed-from "$PR_BASE" || positive=$?
+                ;;
+              workflow_dispatch)
+                case "$MODE" in
+                  revision) python3 tools/verify_R01_20261127.py --revision "$REVISION" || positive=$? ;;
+                  historical) python3 tools/verify_R01_20261127.py --all || positive=$? ;;
+                  *) positive=1 ;;
+                esac
+                ;;
+              *) positive=1 ;;
+            esac
+            python3 tools/negative_R02.py || negative=$?
+            echo "POSITIVE EXIT $positive NEGATIVE EXIT $negative"
+            test "$positive" -eq 0 && test "$negative" -eq 0
+          } 2>&1 | tee verification-logs/compiler.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Compile every submission, then independently request named axiom reports.
+"""Compile selected submissions, then independently request named axiom reports.
 Trusted research source only: Lean elaboration can execute code.
 """
+import argparse
 import hashlib
 import pathlib
 import re
@@ -31,10 +32,12 @@ def run(cmd, cwd, env=None):
 
 def verify(root, src):
     import os
-    targets = src.with_suffix('.targets').read_text().split()
+    manifest = src.with_suffix('.targets')
+    targets = manifest.read_text().split()
     if not targets or len(set(targets)) != len(targets) or not all(NAME.fullmatch(x) for x in targets):
         raise ValueError(f'{src}: invalid or missing targets')
     print(f'SOURCE {src.relative_to(root)} SHA256 {hashlib.sha256(src.read_bytes()).hexdigest()}', flush=True)
+    print(f'MANIFEST {manifest.relative_to(root)} SHA256 {hashlib.sha256(manifest.read_bytes()).hexdigest()} TARGETS {len(targets)}', flush=True)
     with tempfile.TemporaryDirectory(prefix='maggie-lean-') as td:
         tmp = pathlib.Path(td)
         module = tmp / 'Candidate.lean'
@@ -54,9 +57,59 @@ def verify(root, src):
 
 def main():
     root = pathlib.Path(__file__).resolve().parents[1]
-    files = sorted((root/'Submissions').glob('*.lean'))
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--all', action='store_true')
+    mode.add_argument('--revision', nargs='+')
+    mode.add_argument('--changed-from')
+    args = parser.parse_args()
+    submissions = root / 'Submissions'
+    if args.all:
+        files = sorted(submissions.glob('*.lean'))
+    elif args.revision:
+        files = []
+        for name in args.revision:
+            if not re.fullmatch(r'[A-Za-z0-9_-]+', name):
+                parser.error('revision must be a submission basename without extension')
+            files.append(submissions / (name + '.lean'))
+    else:
+        # Fail closed if the comparison base cannot be resolved.
+        base = subprocess.check_output(
+            ['git', 'rev-parse', '--verify', args.changed_from + '^{commit}'],
+            cwd=root, text=True).strip()
+        changed = subprocess.check_output(
+            ['git', 'diff', '--name-only', '-z', '--no-renames', base, 'HEAD'],
+            cwd=root).decode().split('\0')
+        pairs = {pathlib.Path(n).with_suffix('.lean') for n in changed
+                 if re.fullmatch(r'Submissions/[^/]+\.(lean|targets)', n)}
+        files = sorted(root / n for n in pairs)
+        # Infrastructure-only changes exercise the immutable regression revision.
+        if not files and any(n in {
+            '.github/workflows/verify_R01_20261127.yml',
+            'tools/verify_R01_20261127.py', 'tools/negative_R02.py'
+        } for n in changed):
+            name = 'TP08_A11_3_R01'
+            for suffix, expected in [
+                ('.lean', '6bede5edcc0336f5194e193354d6e6482007708e'),
+                ('.targets', 'd6da2e969798963e0060308c66a47112b11e1890')
+            ]:
+                actual = subprocess.check_output(
+                    ['git', 'hash-object', str(submissions / (name + suffix))],
+                    cwd=root, text=True).strip()
+                if actual != expected:
+                    sys.exit('Regression revision identity mismatch')
+            files = [submissions / (name + '.lean')]
     if not files:
+        if args.changed_from:
+            print('NO SUBMISSION CHANGES: no scientific certification attempted', flush=True)
+            return 0
         sys.exit('No submissions')
+    if len(set(files)) != len(files):
+        parser.error('duplicate revision selection')
+    for src in files:
+        if not src.is_file() or not src.with_suffix('.targets').is_file():
+            sys.exit(f'Missing submission pair: {src}')
+    print('SELECTED', [str(src.relative_to(root)) for src in files], flush=True)
     failed = False
     for src in files:
         try:

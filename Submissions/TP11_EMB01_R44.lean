@@ -12119,7 +12119,7 @@ theorem proposition_2_1_physical_normalized
   dsimp only
   let μ := weighted P.W (fun j u => |(j : ℝ)| + u^2) 1
   let ha := weighted_rows P.W (fun j u => |(j : ℝ)| + u^2) 1 hw
-    (tp07_rowAE_proved (fun j => (P.positive j).mono (fun _ h => h.1)))
+    tp07_rowAE_proved (fun j => (P.positive j).mono (fun _ h => h.1))
   let D := normalizedInputs μ ha P
   let A := band D
   obtain ⟨T,f,hT,hf,hc,hbound,hpos,hinj,hfin,hthermal,hexp⟩ :=

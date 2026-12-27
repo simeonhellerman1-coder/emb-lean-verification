@@ -1,0 +1,221 @@
+import Mathlib
+
+/-!
+Mini-Jules B, Division B2, R05: continuous finite weights.
+Pinned Mathlib v4.19.0. No fixed-point theorem or approximation
+axiom is introduced. This is a standalone module.
+-/
+
+open Set
+open scoped BigOperators
+
+namespace MiniJulesB
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+variable {n : ℕ}
+
+noncomputable def score (y : Fin n → E) (ε : ℝ) (i : Fin n) (x : E) : ℝ :=
+  max 0 (ε - ‖x - y i‖)
+
+theorem score_nonneg (y : Fin n → E) (ε : ℝ) (i : Fin n) (x : E) :
+    0 ≤ score y ε i x := by
+  unfold score
+  exact le_max_left _ _
+
+theorem score_pos (y : Fin n → E) (ε : ℝ) (i : Fin n) (x : E)
+    (h : ‖x - y i‖ < ε) : 0 < score y ε i x := by
+  unfold score
+  exact lt_of_lt_of_le (sub_pos.mpr h) (le_max_right _ _)
+
+theorem continuous_score (y : Fin n → E) (ε : ℝ) (i : Fin n) :
+    Continuous (score y ε i) := by
+  unfold score
+  fun_prop
+
+noncomputable def denominator (y : Fin n → E) (ε : ℝ) (x : E) : ℝ :=
+  ∑ i : Fin n, score y ε i x
+
+theorem denominator_nonneg (y : Fin n → E) (ε : ℝ) (x : E) :
+    0 ≤ denominator y ε x := by
+  unfold denominator
+  exact Finset.sum_nonneg (fun i hi => score_nonneg y ε i x)
+
+theorem continuous_denominator (y : Fin n → E) (ε : ℝ) :
+    Continuous (denominator y ε) := by
+  unfold denominator
+  exact continuous_finset_sum _ (fun i _ => continuous_score y ε i)
+
+theorem denominator_pos (y : Fin n → E) (ε : ℝ) (x : E)
+    (hcover : ∃ i : Fin n, ‖x - y i‖ < ε) :
+    0 < denominator y ε x := by
+  obtain ⟨i, hi⟩ := hcover
+  unfold denominator
+  exact Finset.sum_pos' (fun j hj => score_nonneg y ε j x)
+    ⟨i, Finset.mem_univ i, score_pos y ε i x hi⟩
+
+noncomputable def coefficient (y : Fin n → E) (ε : ℝ)
+    (i : Fin n) (x : E) : ℝ :=
+  score y ε i x / denominator y ε x
+
+theorem coefficient_nonneg (y : Fin n → E) (ε : ℝ)
+    (i : Fin n) (x : E) :
+    0 ≤ coefficient y ε i x := by
+  unfold coefficient
+  exact div_nonneg (score_nonneg y ε i x) (denominator_nonneg y ε x)
+
+theorem continuous_coefficient (y : Fin n → E) (ε : ℝ) (i : Fin n)
+    (hcover : ∀ x : E, ∃ j : Fin n, ‖x - y j‖ < ε) :
+    Continuous (coefficient y ε i) := by
+  unfold coefficient
+  apply Continuous.div (continuous_score y ε i) (continuous_denominator y ε)
+  intro x
+  exact ne_of_gt (denominator_pos y ε x (hcover x))
+
+theorem coefficient_sum_one (y : Fin n → E) (ε : ℝ) (x : E)
+    (hcover : ∃ i : Fin n, ‖x - y i‖ < ε) :
+    (∑ i : Fin n, coefficient y ε i x) = 1 := by
+  have hpos := denominator_pos y ε x hcover
+  simp only [coefficient, ← Finset.sum_div, denominator]
+  exact div_self (ne_of_gt hpos)
+
+theorem continuous_coefficient_on_compact (K : Set E)
+    (y : Fin n → E) (ε : ℝ) (i : Fin n)
+    (hcover : ∀ x : K, ∃ j : Fin n, ‖(x : E) - y j‖ < ε) :
+    Continuous (fun x : K => coefficient y ε i (x : E)) := by
+  change Continuous (fun x : K => score y ε i (x : E) /
+    denominator y ε (x : E))
+  exact ((continuous_score y ε i).comp continuous_subtype_val).div
+    ((continuous_denominator y ε).comp continuous_subtype_val)
+    (fun x => ne_of_gt (denominator_pos y ε x (hcover x)))
+
+theorem continuous_coefficient_vector (K : Set E)
+    (y : Fin n → E) (ε : ℝ)
+    (hcover : ∀ x : K, ∃ j : Fin n, ‖(x : E) - y j‖ < ε) :
+    Continuous (fun x : K => fun i : Fin n => coefficient y ε i (x : E)) := by
+  exact continuous_pi (fun i => continuous_coefficient_on_compact K y ε i hcover)
+
+theorem compact_finite_strict_cover (K : Set E) (hK : IsCompact K)
+    (ε : ℝ) (hε : 0 < ε) :
+    ∃ m : ℕ, ∃ y : Fin m → E,
+      (∀ i, y i ∈ K) ∧
+      (∀ x : K, ∃ i, ‖(x : E) - y i‖ < ε) := by
+  classical
+  obtain ⟨t, htK, htf, hcover⟩ := hK.finite_cover_balls hε
+  letI : Fintype t := htf.fintype
+  let e := Fintype.equivFin t
+  let y : Fin (Fintype.card t) → E := fun i => (e.symm i : E)
+  refine ⟨Fintype.card t, y, fun i => htK (e.symm i).property, ?_⟩
+  intro x
+  obtain ⟨z, hz⟩ := Set.mem_iUnion.mp (hcover x.property)
+  obtain ⟨hzt, hball⟩ := Set.mem_iUnion.mp hz
+  refine ⟨e ⟨z, hzt⟩, ?_⟩
+  simpa [y, Metric.mem_ball, dist_eq_norm] using hball
+
+theorem coefficient_zero_of_radius_le (y : Fin n → E) (ε : ℝ)
+    (i : Fin n) (x : E) (h : ε ≤ ‖x - y i‖) :
+    coefficient y ε i x = 0 := by
+  unfold coefficient score
+  rw [max_eq_left (sub_nonpos.mpr h), zero_div]
+
+noncomputable def barycenter (y : Fin n → E) (ε : ℝ) (x : E) : E :=
+  ∑ i : Fin n, coefficient y ε i x • y i
+
+theorem barycenter_mem (C : Set E) (hC : Convex ℝ C)
+    (y : Fin n → E) (hy : ∀ i, y i ∈ C) (ε : ℝ) (x : E)
+    (hcover : ∃ i, ‖x - y i‖ < ε) :
+    barycenter y ε x ∈ C := by
+  unfold barycenter
+  exact hC.sum_mem (fun i _ => coefficient_nonneg y ε i x)
+    (coefficient_sum_one y ε x hcover) (fun i _ => hy i)
+
+theorem continuous_barycenter (K : Set E) (y : Fin n → E) (ε : ℝ)
+    (hcover : ∀ x : K, ∃ i, ‖(x : E) - y i‖ < ε) :
+    Continuous (fun x : K => barycenter y ε (x : E)) := by
+  unfold barycenter
+  exact continuous_finset_sum _ (fun i _ =>
+    (continuous_coefficient_on_compact K y ε i hcover).smul continuous_const)
+
+theorem weighted_distance_le (y : Fin n → E) (ε : ℝ) (x : E)
+    (i : Fin n) :
+    coefficient y ε i x * ‖x - y i‖ ≤ coefficient y ε i x * ε := by
+  by_cases h : ‖x - y i‖ < ε
+  · exact mul_le_mul_of_nonneg_left h.le (coefficient_nonneg y ε i x)
+  · rw [coefficient_zero_of_radius_le y ε i x (le_of_not_gt h)]
+    simp
+
+theorem barycenter_error_le (y : Fin n → E) (ε : ℝ) (x : E)
+    (hcover : ∃ i, ‖x - y i‖ < ε) :
+    ‖x - barycenter y ε x‖ ≤ ε := by
+  have hs := coefficient_sum_one y ε x hcover
+  have hx : x = ∑ i : Fin n, coefficient y ε i x • x := by
+    rw [← Finset.sum_smul, hs, one_smul]
+  have he : x - barycenter y ε x =
+      ∑ i : Fin n, coefficient y ε i x • (x - y i) := by
+    simp only [smul_sub, Finset.sum_sub_distrib, barycenter]
+    rw [← hx]
+  rw [he]
+  calc
+    _ ≤ ∑ i : Fin n, ‖coefficient y ε i x • (x - y i)‖ :=
+      norm_sum_le _ _
+    _ = ∑ i : Fin n, coefficient y ε i x * ‖x - y i‖ := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (coefficient_nonneg y ε i x)]
+    _ ≤ ∑ i : Fin n, coefficient y ε i x * ε :=
+      Finset.sum_le_sum (fun i _ => weighted_distance_le y ε x i)
+    _ = ε := by rw [← Finset.sum_mul, hs, one_mul]
+
+noncomputable def simplexCoefficients (K : Set E) (y : Fin n → E) (ε : ℝ)
+    (hcover : ∀ x : K, ∃ i, ‖(x : E) - y i‖ < ε)
+    (x : K) : stdSimplex ℝ (Fin n) :=
+  ⟨fun i => coefficient y ε i (x : E),
+    ⟨fun i => coefficient_nonneg y ε i x,
+      coefficient_sum_one y ε x (hcover x)⟩⟩
+
+theorem continuous_simplexCoefficients (K : Set E) (y : Fin n → E) (ε : ℝ)
+    (hcover : ∀ x : K, ∃ i, ‖(x : E) - y i‖ < ε) :
+    Continuous (simplexCoefficients K y ε hcover) := by
+  exact (continuous_coefficient_vector K y ε hcover).subtype_mk _
+
+noncomputable def simplexBarycenter (C : Set E) (hC : Convex ℝ C)
+    (y : Fin n → E) (hy : ∀ i, y i ∈ C)
+    (a : stdSimplex ℝ (Fin n)) : C :=
+  ⟨∑ i : Fin n, (a : Fin n → ℝ) i • y i,
+    hC.sum_mem (fun i _ => a.property.1 i) a.property.2 (fun i _ => hy i)⟩
+
+theorem continuous_simplexBarycenter (C : Set E) (hC : Convex ℝ C)
+    (y : Fin n → E) (hy : ∀ i, y i ∈ C) :
+    Continuous (simplexBarycenter C hC y hy) := by
+  apply Continuous.subtype_mk
+  exact continuous_finset_sum _ (fun i _ =>
+    ((continuous_apply i).comp continuous_subtype_val).smul continuous_const)
+
+theorem simplex_factorization (C K : Set E) (hC : Convex ℝ C)
+    (y : Fin n → E) (hy : ∀ i, y i ∈ C) (ε : ℝ)
+    (hcover : ∀ x : K, ∃ i, ‖(x : E) - y i‖ < ε) (x : K) :
+    (simplexBarycenter C hC y hy (simplexCoefficients K y ε hcover x) : E)
+      = barycenter y ε (x : E) := rfl
+
+theorem compact_image_simplex_approximation (C K : Set E)
+    (hC : Convex ℝ C) (hK : IsCompact K) (hKC : K ⊆ C)
+    (hne : K.Nonempty) (ε : ℝ) (hε : 0 < ε) :
+    ∃ m : ℕ, 0 < m ∧
+      ∃ a : K → stdSimplex ℝ (Fin m),
+      ∃ b : stdSimplex ℝ (Fin m) → C,
+        Continuous a ∧ Continuous b ∧
+        ∀ x : K, ‖(x : E) - (b (a x) : E)‖ < ε := by
+  have hr : 0 < ε / 2 := by linarith
+  obtain ⟨m, y, hy, hc⟩ := compact_finite_strict_cover K hK (ε / 2) hr
+  obtain ⟨x, hx⟩ := hne
+  obtain ⟨i, hi⟩ := hc ⟨x, hx⟩
+  have hm : 0 < m := Nat.zero_lt_of_lt i.isLt
+  have hyC : ∀ i, y i ∈ C := fun i => hKC (hy i)
+  refine ⟨m, hm, simplexCoefficients K y (ε / 2) hc,
+    simplexBarycenter C hC y hyC,
+    continuous_simplexCoefficients K y (ε / 2) hc,
+    continuous_simplexBarycenter C hC y hyC, ?_⟩
+  intro z
+  rw [simplex_factorization C K hC y hyC (ε / 2) hc z]
+  exact lt_of_le_of_lt (barycenter_error_le y (ε / 2) z (hc z)) (by linarith)
+
+end MiniJulesB

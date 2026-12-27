@@ -1,0 +1,9 @@
+MiniJulesB.score_nonneg
+MiniJulesB.score_pos
+MiniJulesB.continuous_score
+MiniJulesB.denominator_nonneg
+MiniJulesB.continuous_denominator
+MiniJulesB.denominator_pos
+MiniJulesB.coefficient_nonneg
+MiniJulesB.continuous_coefficient
+MiniJulesB.coefficient_sum_one

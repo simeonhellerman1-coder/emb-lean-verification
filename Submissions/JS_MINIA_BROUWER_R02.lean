@@ -1,5 +1,16 @@
 import Mathlib
 
+private theorem minia_card_filter_add_card_filter_not {α : Type*}
+    (s : Finset α) (p : α → Prop) [DecidablePred p] :
+    (s.filter p).card + (s.filter fun x => ¬ p x).card = s.card := by
+  classical
+  have h : s.filter p ∪ s.filter (fun x => ¬ p x) = s := by
+    ext x
+    simp only [Finset.mem_union, Finset.mem_filter]
+    tauto
+  rw [← Finset.card_union_of_disjoint (Finset.disjoint_filter_and_not_filter _ _), h]
+
+
 /-
 MIT License
 
@@ -50,7 +61,7 @@ lemma injOn_sdiff (s : Finset α) (f : α → β) (h : s.card = (Finset.image f 
   repeat apply And.intro;assumption
   rw [←Finset.coe_sdiff]
   apply Finset.injOn_of_card_image_eq
-  rw [Finset.card_sdiff_of_subset absub]
+  rw [Finset.card_sdiff absub]
   · have : (Finset.image f (s \ {a, b})).card = (Finset.image f s).card - 1 := by
       have aux1 : ∀ c, c ∈ s → c ≠ a → c ≠ b → f c ≠ f a := by
         intro c cs ca cb fcfa
@@ -75,7 +86,7 @@ lemma injOn_sdiff (s : Finset α) (f : α → β) (h : s.card = (Finset.image f 
             _ ≤ (s \ {a, b, c}).card + 1 := by
               simp [Finset.card_image_le]
             _ = s.card - 3 + 1 := by
-              rw [Finset.card_sdiff_of_subset abcss, cardabc]
+              rw [Finset.card_sdiff abcss, cardabc]
             _ < _ := by
               have : 2 < s.card := by
                 have := Finset.card_le_card abcss
@@ -99,7 +110,7 @@ lemma injOn_sdiff (s : Finset α) (f : α → β) (h : s.card = (Finset.image f 
           by_cases ceqa : c = a
           · rw [ceqa] at fcx; rw [fcx] at h1'; tauto
           · rw [hf ceqa, ←h1] at fcx; rw [fcx] at h1; tauto
-      rw [aux2, Finset.card_sdiff_of_subset (by
+      rw [aux2, Finset.card_sdiff (by
         simpa using Finset.singleton_subset_iff.mpr (Finset.mem_image.mpr ⟨a, as, rfl⟩)),
         card_singleton]
     rw [this,Finset.card_pair h2, h]
@@ -119,7 +130,7 @@ class IndexedLOrder (I T :Type*) where
 
 instance : FunLike (IndexedLOrder I T) I (LinearOrder T) where
   coe := fun a => a.IST
-  coe_injective := fun f g h => by cases f; cases g; congr
+  coe_injective' := fun f g h => by cases f; cases g; congr
 
 
 variable [IST : IndexedLOrder I T]
@@ -170,7 +181,7 @@ lemma keylemma_of_dominant {σ : Finset T} {C: Finset I} (h1 : IST.isDominant σ
     · intro ha
       rw [mem_image]
       by_contra  hm
-      push Not at hm
+      push_neg at hm
       obtain ⟨i,hi1,hi2⟩ := h1 a
       replace hm := hm i hi1
       rw [mini] at hm
@@ -238,11 +249,11 @@ lemma isRoom_of_Door (h1 : isDoorof τ D σ C) : IST.isRoom σ C := by
   · rename_i h0 h2 x h3 h4 h5
     constructor
     · exact h0
-    · simp only [<-h5, h2.2, <-h4, h3, not_false_eq_true, Finset.card_insert_of_notMem]
+    · simp only [<-h5, h2.2, <-h4, h3, not_false_eq_true, Finset.card_insert_of_not_mem]
   · rename_i h0 h2 x h3 h4 h5
     constructor
     · exact h0
-    · have h6 := Finset.card_insert_of_notMem h3
+    · have h6 := Finset.card_insert_of_not_mem h3
       subst h4
       replace h5 : D.card = (insert x C).card := by rw [h5]
       rw [h6] at h5
@@ -366,7 +377,7 @@ lemma isDominant_erase_iff_M_set_empty [Fintype T] (τ : Finset T) (D : Finset I
         have hk_in_D : k ∈ D := (Finset.mem_erase.mp hk_in_erase).2
         have hk_ne_i : k ≠ i := (Finset.mem_erase.mp hk_in_erase).1
         use k, hk_in_D, hk_ne_i
-    · push Not at h_case
+    · push_neg at h_case
       obtain ⟨h_i_ne_a, h_i_ne_b⟩ := h_case
 
       have h_a_in_erase : a ∈ D.erase i := Finset.mem_erase.mpr ⟨h_i_ne_a.symm, ha_mem⟩
@@ -378,7 +389,7 @@ lemma isDominant_erase_iff_M_set_empty [Fintype T] (τ : Finset T) (D : Finset I
 
       have h_image_lt : ((D.erase i).image (mini h_nonempty)).card < (D.erase i).card := by
         by_contra h_not_lt
-        push Not at h_not_lt
+        push_neg at h_not_lt
         have h_eq : ((D.erase i).image (mini h_nonempty)).card = (D.erase i).card :=
           le_antisymm Finset.card_image_le h_not_lt
         have h_inj : Set.InjOn (mini h_nonempty) (D.erase i : Set I) :=
@@ -398,7 +409,7 @@ lemma isDominant_erase_iff_M_set_empty [Fintype T] (τ : Finset T) (D : Finset I
     unfold M_set at h_Mi_empty
     simp only [Set.mem_ofPred_eq, Set.eq_empty_iff_forall_notMem] at h_Mi_empty
     specialize h_Mi_empty y
-    push Not at h_Mi_empty
+    push_neg at h_Mi_empty
     obtain ⟨k, hk_mem, hk_ne_i, hk_not_lt⟩ := h_Mi_empty
     use k
     constructor
@@ -415,7 +426,7 @@ lemma mini_insert_eq_old_or_new (τ : Finset T) (h_nonempty : τ.Nonempty)
     (x : T) (i : I) :
     mini (Finset.insert_nonempty x τ) i = mini h_nonempty i ∨
       mini (Finset.insert_nonempty x τ) i = x := by
-  let := IST i
+  letI := IST i
   change (insert x τ).min' _ = τ.min' h_nonempty ∨ (insert x τ).min' _ = x
   have hmin : (insert x τ).min' (Finset.insert_nonempty x τ) =
       min x (τ.min' h_nonempty) := by
@@ -459,7 +470,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
       unfold isRoom
       constructor
       · exact h_dominant
-      · rw [Finset.card_insert_of_notMem h_not_mem, h_door.2]
+      · rw [Finset.card_insert_of_not_mem h_not_mem, h_door.2]
     have h_inj_insert : Set.InjOn (mini h_insert_nonempty) (D : Set I) := by
       apply Finset.injOn_of_card_image_eq
       rw [h_min_eq_image, h_is_room.2]
@@ -476,7 +487,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
         have hk_mem_D : k ∈ D := hk_mem
         have h_mini_i_eq_x : mini h_insert_nonempty i = x := hi_eq
         exact hk_ne_i (h_inj hi_mem_D hk_mem_D (h_mini_i_eq_x.trans h_eq.symm)).symm
-      let := IST k
+      letI := IST k
       have h_mini_eq_k : mini h_insert_nonempty k = mini h_nonempty k := by
         cases h_mini_cases with
         | inl h => exact h
@@ -489,7 +500,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
         exact h_le
       · exact fun h_eq_x => h_not_mem (h_eq_x ▸ Finset.min'_mem τ h_nonempty)
     have h_x_le_mini_i : x ≤[i] mini h_nonempty i := by
-      let := IST i
+      letI := IST i
       rw [← hi_eq]
       unfold mini
       apply Finset.min'_le
@@ -497,7 +508,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
     have h_i_in_ab : i ∈ ({a, b} : Finset I) := by
       by_cases hik : i = a ∨ i = b
       · simp [hik]
-      · push Not at hik
+      · push_neg at hik
         obtain ⟨hia, hib⟩ := hik
         have h_mini_eq_for_ne_i : ∀ k ∈ D, k ≠ i → mini h_insert_nonempty k = mini h_nonempty k := by
           intros k hk_mem hk_ne_i
@@ -532,7 +543,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
         intro k hk_mem hk_ne_i
         exact h_mini_lt_x k hk_mem hk_ne_i
       · intros y hy
-        let := IST i
+        letI := IST i
         unfold M_set at hy
         simp at hy
         obtain ⟨k, hk_in_D, h_y_le_all⟩ := h_dominant y
@@ -545,7 +556,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
             exact @Finset.min'_mem _ (IST k) _ h_nonempty
           have h_mini_mem_insert : mini h_nonempty k ∈ insert x τ := Finset.mem_insert_of_mem h_mini_mem
           have h_le_m : y ≤[k] mini h_nonempty k := h_y_le_all (mini h_nonempty k) h_mini_mem_insert
-          let := IST k
+          letI := IST k
           exact absurd (lt_of_lt_of_le h_lt_y h_le_m) (lt_irrefl _)
 
   · rintro ⟨i, hi_mem_ab, h_M_nonempty, h_x_is_max⟩
@@ -560,7 +571,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
         cases Finset.mem_insert.mp hi_mem_ab with
         | inl hk_eq_a => rwa [hk_eq_a]
         | inr hk_eq_b => have : k = b := Finset.mem_singleton.mp hk_eq_b; rw [this]; exact hb
-      let := IST k
+      letI := IST k
       by_cases h_y_le_x : y ≤[k] x
       · use k, hk_in_D
         intro z hz
@@ -573,19 +584,19 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
           have h_y_le_x : y ≤[k] x := h_x_is_max.2 y h_y_in_M
           exact not_le.mpr h_x_lt_y h_y_le_x
         simp [M_set] at h_y_not_in_M
-        push Not at h_y_not_in_M
+        push_neg at h_y_not_in_M
         obtain ⟨j, hj_in_D, hj_ne_k, hj_not_lt⟩ := h_y_not_in_M
         use j, hj_in_D
         intro z hz
         cases Finset.mem_insert.mp hz with
         | inl h_z_eq_x =>
           rw [h_z_eq_x]
-          let := IST j
+          letI := IST j
           have h_mini_lt_x : mini h_nonempty j <[j] x := h_x_in_M j hj_in_D hj_ne_k
           have h_y_le_mini : y ≤[j] mini h_nonempty j := le_of_not_gt hj_not_lt
           exact le_of_lt (lt_of_le_of_lt h_y_le_mini h_mini_lt_x)
         | inr h_z_in_tau =>
-          let := IST j
+          letI := IST j
           have h_y_le_mini : y ≤[j] mini h_nonempty j := le_of_not_gt hj_not_lt
           have h_mini_le_z : mini h_nonempty j ≤[j] z := Finset.min'_le τ z h_z_in_tau
           exact le_trans h_y_le_mini h_mini_le_z
@@ -594,7 +605,7 @@ lemma isDominant_insert_iff_maximal_in_M_set [Fintype T]
       cases Finset.mem_insert.mp hz with
       | inl h_z_eq_x =>
         rw [h_z_eq_x]
-        let := IST k
+        letI := IST k
         have h_y_le_mini : y ≤[k] mini h_nonempty k := hk_dom (mini h_nonempty k) (Finset.min'_mem τ h_nonempty)
         have h_mini_lt_x : mini h_nonempty k <[k] x := h_x_in_M k hk_in_D h_k_eq_i
         exact le_of_lt (lt_of_le_of_lt h_y_le_mini h_mini_lt_x)
@@ -625,18 +636,18 @@ lemma M_sets_disjoint [Fintype T] (τ : Finset T) (D : Finset I) (a b : I)
     have h_y_le_mini_b : y ≤[k] mini h_nonempty b := hk_dom (mini h_nonempty b) h_mini_b_mem
     by_cases hk_eq_a : k = a
     · subst hk_eq_a
-      let := IST k
+      letI := IST k
       exact not_le.mpr h_mini_a_lt_y h_y_le_mini_b
     · by_cases hk_eq_b : k = b
       · subst hk_eq_b
-        let := IST k
+        letI := IST k
         exact not_le.mpr h_mini_b_lt_y h_y_le_mini_b
       · have h_mini_k_lt_y : mini h_nonempty k <[k] y := h_in_a k hk_in_D hk_eq_a
         have h_mini_k_mem : mini h_nonempty k ∈ τ := by
           unfold mini
           exact @Finset.min'_mem _ (IST k) _ h_nonempty
         have h_y_le_mini_k : y ≤[k] mini h_nonempty k := hk_dom (mini h_nonempty k) h_mini_k_mem
-        let := IST k
+        letI := IST k
         exact not_le.mpr h_mini_k_lt_y h_y_le_mini_k
   · intro h
     exact False.elim h
@@ -660,7 +671,7 @@ lemma m_element_not_in_tau [Fintype T] (τ : Finset T) (D : Finset I) (i a b : I
       unfold mini
       exact @Finset.min'_mem _ (IST k) _ h_nonempty)
     have h_m_eq_mini : m_i = mini h_nonempty k := by
-      let := IST k
+      letI := IST k
       have h_mini_le_m : mini h_nonempty k ≤[k] m_i := Finset.min'_le τ m_i h_m_in_tau
       exact le_antisymm h_m_le_mini h_mini_le_m
     have h_m_in_M : m_i ∈ M_set τ D k h_nonempty := h_max.1
@@ -670,13 +681,13 @@ lemma m_element_not_in_tau [Fintype T] (τ : Finset T) (D : Finset I) (i a b : I
       subst hi_eq_a
       have h_mini_b_lt_m : mini h_nonempty b <[b] m_i := h_m_in_M b hb_mem hab.symm
       rw [h_m_eq_mini, h_eq_mini] at h_mini_b_lt_m
-      let := IST b
+      letI := IST b
       exact lt_irrefl (mini h_nonempty b) h_mini_b_lt_m
     | inr hi_eq_b =>
       subst hi_eq_b
       have h_mini_a_lt_m : mini h_nonempty a <[a] m_i := h_m_in_M a ha_mem hab
       rw [h_m_eq_mini, ← h_eq_mini] at h_mini_a_lt_m
-      let := IST a
+      letI := IST a
       exact lt_irrefl (mini h_nonempty a) h_mini_a_lt_m
   · have h_m_in_M : m_i ∈ M_set τ D i h_nonempty := h_max.1
     unfold M_set at h_m_in_M
@@ -684,7 +695,7 @@ lemma m_element_not_in_tau [Fintype T] (τ : Finset T) (D : Finset I) (i a b : I
     have h_m_le_mini_k : m_i ≤[k] mini h_nonempty k := hk_dom (mini h_nonempty k) (by
       unfold mini
       exact @Finset.min'_mem _ (IST k) _ h_nonempty)
-    let := IST k
+    letI := IST k
     exact not_le.mpr h_mini_k_lt_m h_m_le_mini_k
 
 omit [Inhabited T] in
@@ -697,7 +708,7 @@ lemma odoor_index_in_pair [Fintype T] (τ : Finset T) (D : Finset I) (C : Finset
     j ∈ ({a, b} : Finset I) := by
   by_contra h_not_in
   simp only [Finset.mem_insert, Finset.mem_singleton] at h_not_in
-  push Not at h_not_in
+  push_neg at h_not_in
   obtain ⟨hj_ne_a, hj_ne_b⟩ := h_not_in
   have ha_in_C : a ∈ C := by
     have ha_in_D : a ∈ D := ha_mem
@@ -727,7 +738,7 @@ lemma maximal_element_unique [Fintype T] (τ : Finset T) (D : Finset I) (i : I)
   let m_i := m_element τ D i h_nonempty h_M_nonempty
   have h_mi_max : is_maximal_in_M_set τ D i h_nonempty m_i :=
     m_element_is_maximal τ D i h_nonempty h_M_nonempty
-  let := IST i
+  letI := IST i
   have h_x_in_M : x ∈ M_set τ D i h_nonempty := h_x_max.1
   have h_mi_in_M : m_i ∈ M_set τ D i h_nonempty := h_mi_max.1
   have h_x_le_mi : x ≤[i] m_i := h_mi_max.2 x h_x_in_M
@@ -790,7 +801,7 @@ lemma room_and_door_of_M_nonempty [Fintype T]
       ⟨i, hi_pair, hMi, m_element_is_maximal τ D i h_nonempty hMi⟩
   have hroom : IST.isRoom (insert (m_element τ D i h_nonempty hMi) τ) D := by
     refine ⟨hdom, ?_⟩
-    rw [Finset.card_insert_of_notMem hmi_not_mem, h_door.2]
+    rw [Finset.card_insert_of_not_mem hmi_not_mem, h_door.2]
   exact ⟨hroom, isDoorof.idoor hdom h_door _ hmi_not_mem rfl rfl⟩
 
 omit [Inhabited T] in
@@ -809,7 +820,7 @@ lemma room_and_door_of_M_empty [Fintype T]
     refine ⟨hdom, ?_⟩
     rw [Finset.card_erase_of_mem hi_mem, h_door.2]
     omega
-  exact ⟨hroom, isDoorof.odoor hdom h_door i (Finset.notMem_erase i D) rfl
+  exact ⟨hroom, isDoorof.odoor hdom h_door i (Finset.not_mem_erase i D) rfl
     (Finset.insert_erase hi_mem).symm⟩
 
 omit [Inhabited T] in
@@ -1012,7 +1023,7 @@ theorem internal_door_two_rooms [Fintype T] (τ : Finset T) (D : Finset I)
         have h_in_inter : m_b ∈ M_set τ D a h_nonempty ∩ M_set τ D b h_nonempty :=
           ⟨h_ma_in_Ma, h_mb_in_Mb⟩
         rw [h_disjoint] at h_in_inter
-        exact Set.notMem_empty m_b h_in_inter
+        exact Set.not_mem_empty m_b h_in_inter
       have h_ma_not_mem : m_a ∉ τ :=
         m_element_not_in_tau τ D a a b h_door h_nonempty ha_mem hb_mem hab h_eq_mini h_Ma_nonempty (Or.inl rfl)
       have h_mb_not_mem : m_b ∉ τ :=
@@ -1125,7 +1136,7 @@ theorem internal_door_two_rooms [Fintype T] (τ : Finset T) (D : Finset I)
         have h_erasure_eq : D.erase b = D.erase a := congr_arg Prod.snd h_pair_eq
         have h_a_in_erase_b : a ∈ D.erase b := Finset.mem_erase.mpr ⟨hab, ha_mem⟩
         rw [h_erasure_eq] at h_a_in_erase_b
-        exact (Finset.notMem_erase a D) h_a_in_erase_b
+        exact (Finset.not_mem_erase a D) h_a_in_erase_b
       constructor
       · exact h_room_b
       constructor
@@ -1509,7 +1520,7 @@ lemma isDoorof_erase_of_isRoom [DecidableEq T] (σ : Finset T) (C : Finset I)
     · rw [h_room.2]
       rw [Finset.card_erase_of_mem hx_in_σ]
       exact (Nat.sub_add_cancel (Finset.card_pos.mpr ⟨x, hx_in_σ⟩)).symm
-  · exact Finset.notMem_erase x σ
+  · exact Finset.not_mem_erase x σ
   · exact Finset.insert_erase hx_in_σ
   · rfl
 
@@ -1606,7 +1617,7 @@ lemma doors_of_NCroom [DecidableEq T] (h_room : isRoom σ C) (h_nc : isNearlyCol
                 intro h
                 exact (Finset.mem_sdiff.mp h).2 (Finset.mem_image_of_mem c h_x_in_σ)
               rw [Finset.sdiff_erase h_cx_in_D,
-                Finset.card_insert_of_notMem h_cx_not_in_diff, h_nc.2]
+                Finset.card_insert_of_not_mem h_cx_not_in_diff, h_nc.2]
             rw [h_card_2] at h_nc_card; linarith
            | odoor h0 h_door j hj_notin_C h_τ_eq_σ h_D_eq_insert =>
             subst h_τ_eq_σ; subst h_D_eq_insert
@@ -1622,8 +1633,8 @@ lemma doors_of_NCroom [DecidableEq T] (h_room : isRoom σ C) (h_nc : isNearlyCol
               have h_card_2 : ((insert j C) \ img).card = 2 := by
                 have h_j_notin_diff : j ∉ C \ img := fun h =>
                   hj_notin_C (Finset.mem_sdiff.mp h).1
-                rw [Finset.insert_sdiff_of_notMem C h_j_notin_img,
-                  Finset.card_insert_of_notMem h_j_notin_diff, h_nc.2]
+                rw [Finset.insert_sdiff_of_not_mem C h_j_notin_img,
+                  Finset.card_insert_of_not_mem h_j_notin_diff, h_nc.2]
               rw [h_card_2] at h_nc_card; linarith
       · intro h
         simp at h
@@ -1653,7 +1664,7 @@ lemma doors_of_NCroom [DecidableEq T] (h_room : isRoom σ C) (h_nc : isNearlyCol
                 exact Dominant_of_subset _ _ D (Finset.erase_subset y σ) h_cell
               · rw [Finset.card_erase_of_mem h_y_in_σ, h_card_eq]
                 exact (Nat.sub_add_cancel (Finset.card_pos.mpr ⟨y, h_y_in_σ⟩)).symm
-            · exact Finset.notMem_erase y σ
+            · exact Finset.not_mem_erase y σ
             · exact Finset.insert_erase h_y_in_σ
             · rfl
 
@@ -1677,7 +1688,7 @@ lemma doors_of_NCroom [DecidableEq T] (h_room : isRoom σ C) (h_nc : isNearlyCol
               · apply Dominant_of_supset τ C (insert (c y) C)
                 · exact Finset.subset_insert (c y) C
                 · exact h_cell
-              · rw [Finset.card_insert_of_notMem h_c_y_notin_C, h_card_eq]
+              · rw [Finset.card_insert_of_not_mem h_c_y_notin_C, h_card_eq]
             · exact h_c_y_notin_C
             · rfl
             · rfl
@@ -1745,7 +1756,7 @@ lemma doors_of_NCroom [DecidableEq T] (h_room : isRoom σ C) (h_nc : isNearlyCol
             · left; simp [door1, τ₁, h_z_eq_x]
             · right; simp [door2, τ₂, h_z_eq_y]
           · exfalso
-            push Not at h_z_cases
+            push_neg at h_z_cases
             have h_card_is_one : (C \ (σ.erase z).image c).card = 1 := by rw [←h_D_eq_C, ←h_τ_eq]; exact h_nc_τD.2
             have h_card_is_two : (C \ (σ.erase z).image c).card = 2 := by
               have h_uniq_z : ∀ w ∈ σ, c w = c z → w = z := by
@@ -1774,7 +1785,7 @@ lemma doors_of_NCroom [DecidableEq T] (h_room : isRoom σ C) (h_nc : isNearlyCol
               have h_cz_in_C : c z ∈ C := h_img_subset_C (mem_image_of_mem c h_z_in_σ)
               have h_cz_not_in_diff : c z ∉ C \ image c σ := by simp [mem_image_of_mem c h_z_in_σ]
               rw [h_img_erase, Finset.sdiff_erase h_cz_in_C,
-                Finset.card_insert_of_notMem h_cz_not_in_diff, h_missing_card]
+                Finset.card_insert_of_not_mem h_cz_not_in_diff, h_missing_card]
 
             rw [h_card_is_two] at h_card_is_one
             norm_num at h_card_is_one
@@ -1788,8 +1799,8 @@ lemma doors_of_NCroom [DecidableEq T] (h_room : isRoom σ C) (h_nc : isNearlyCol
           have h_card_is_two : ((insert j C) \ σ.image c).card = 2 := by
             have h_j_notin_diff : j ∉ C \ σ.image c := fun h =>
               h_j_notin_C (Finset.mem_sdiff.mp h).1
-            rw [Finset.insert_sdiff_of_notMem C h_j_notin_img,
-              Finset.card_insert_of_notMem h_j_notin_diff, h_missing_card]
+            rw [Finset.insert_sdiff_of_not_mem C h_j_notin_img,
+              Finset.card_insert_of_not_mem h_j_notin_diff, h_missing_card]
           rw [h_card_is_two] at h_card_is_one
           norm_num at h_card_is_one
       · intro h_or
@@ -1851,7 +1862,7 @@ lemma exists_filter_isOutsideDoor_eq_singleton (i : I) :
         exact @Finset.le_max' T (IST i) Finset.univ y (Finset.mem_univ y)
     · exact h_outside_door_τu_Du.1
     · simp only [τ_u]
-      exact Finset.notMem_empty x_max_i
+      exact Finset.not_mem_empty x_max_i
     · simp only [τ_u, σ_u]
       rfl
     · rfl
@@ -2178,10 +2189,10 @@ lemma odd_card_filter_isColorful (i : I) : Odd (Finset.filter (fun (x: (Finset T
 := by
   let s := doubleCountingSet c i
   have cardeq' :=
-    (Finset.card_filter_add_card_filter_not (s := s)
+    (minia_card_filter_add_card_filter_not (s := s)
       (fun x => isOutsideDoor x.1.1 x.1.2)).symm
   have cardeq :=
-    (Finset.card_filter_add_card_filter_not (s := s)
+    (minia_card_filter_add_card_filter_not (s := s)
       (fun x => isColorful c x.2.1 x.2.2)).symm
   apply odd_of_odd_add_even_eq_add_even (odd_card_filter_isOutsideDoor c i)
     (even_card_filter_not_isOutsideDoor c i) (even_card_filter_not_isColorful c i)

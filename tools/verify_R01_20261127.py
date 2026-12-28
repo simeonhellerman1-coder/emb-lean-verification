@@ -38,6 +38,11 @@ def verify(root, src):
         raise ValueError(f'{src}: invalid or missing targets')
     print(f'SOURCE {src.relative_to(root)} SHA256 {hashlib.sha256(src.read_bytes()).hexdigest()}', flush=True)
     print(f'MANIFEST {manifest.relative_to(root)} SHA256 {hashlib.sha256(manifest.read_bytes()).hexdigest()} TARGETS {len(targets)}', flush=True)
+    # Modular Schauder candidate: build imported library before independent audit.
+    if src.read_text().splitlines()[0] == 'import MJDLibrary':
+        code, _ = run(['lake', 'build', 'MJDLibrary'], root)
+        if code:
+            raise ValueError('modular library compilation failed')
     with tempfile.TemporaryDirectory(prefix='maggie-lean-') as td:
         tmp = pathlib.Path(td)
         module = tmp / 'Candidate.lean'

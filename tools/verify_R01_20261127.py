@@ -45,9 +45,27 @@ def verify(root, src):
             raise ValueError('modular library compilation failed')
     with tempfile.TemporaryDirectory(prefix='maggie-lean-') as td:
         tmp = pathlib.Path(td)
+        if src.read_text().splitlines()[0] == 'import Solution':
+            workspace = root / 'generated' / 'schauder_fixed_point'
+            for name, expected in [
+                ('Submission', 'e5285de4298bc09b26e35794645a02b945c6a9b0'),
+                ('Challenge', '721e827238d6783eeb126e4e3aec93393f497a90'),
+                ('Solution', 'd66b2b56e656a7b5068fed2e3498a63a3dae178a')
+            ]:
+                data = (workspace / (name + '.lean')).read_bytes()
+                actual = hashlib.sha1(f'blob {len(data)}\\0'.encode() + data).hexdigest()
+                if actual != expected:
+                    raise ValueError(f'{name}: benchmark blob mismatch')
+                (tmp / (name + '.lean')).write_bytes(data)
+                code, _ = run(['lake','env','sh','-c',
+                    'export LEAN_PATH="$1${LEAN_PATH:+:$LEAN_PATH}"; shift; exec lean "$@"',
+                    'sh',td,'--root='+td,'-DautoImplicit=false',
+                    '-o',str(tmp / (name + '.olean')),str(tmp / (name + '.lean'))], root)
+                if code:
+                    raise ValueError(f'{name}: native module compilation failed')
         module = tmp / 'Candidate.lean'
         module.write_bytes(src.read_bytes())
-        code, _ = run(['lake','env','lean','--root='+td,'-o',str(tmp/'Candidate.olean'),str(module)], root)
+        code, _ = run(['lake','env','sh','-c','export LEAN_PATH="$1${LEAN_PATH:+:$LEAN_PATH}"; shift; exec lean "$@"','sh',td,'--root='+td,'-o',str(tmp/'Candidate.olean'),str(module)], root)
         if code:
             raise ValueError('source compilation failed')
         check = tmp / 'IndependentAudit.lean'

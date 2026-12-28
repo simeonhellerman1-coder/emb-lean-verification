@@ -2169,14 +2169,14 @@ lemma odd_card_filter_isColorful (i : I) : Odd (Finset.filter (fun (x: (Finset T
 := by
   let s := doubleCountingSet c i
   have cardeq' :=
-    (Finset.filter_card_add_filter_neg_card_eq_card (s := s)
+    (Finset.card_filter_add_card_filter_not (s := s)
       (fun x => isOutsideDoor x.1.1 x.1.2)).symm
   have cardeq :=
-    (Finset.filter_card_add_filter_neg_card_eq_card (s := s)
+    (Finset.card_filter_add_card_filter_not (s := s)
       (fun x => isColorful c x.2.1 x.2.2)).symm
-  apply odd_of_odd_add_even_eq_add_even (odd_card_filter_isOutsideDoor c i)
+  exact odd_of_odd_add_even_eq_add_even (odd_card_filter_isOutsideDoor c i)
     (even_card_filter_not_isOutsideDoor c i) (even_card_filter_not_isColorful c i)
-  rw [<-cardeq',<-cardeq]
+    (cardeq'.symm.trans cardeq)
 
 variable [Inhabited I]
 
@@ -2793,7 +2793,7 @@ private theorem simplex_compact : IsCompact (stdSimplex ℝ (Fin n)) := by
       simp
     rw [he]
     exact (isClosed_iInter fun i => isClosed_le continuous_const (continuous_apply i)).inter
-      (isClosed_eq (continuous_finset_sum _ fun i _ => continuous_apply i) continuous_const)
+      (isClosed_eq (continuous_finsetSum _ fun i _ => continuous_apply i) continuous_const)
   apply (isCompact_Icc (a := (0 : Fin n → ℝ)) (b := (1 : Fin n → ℝ))).of_isClosed_subset hc
   intro x hx
   constructor

@@ -44,7 +44,7 @@ theorem denominator_nonneg (y : Fin n → E) (ε : ℝ) (x : E) :
 theorem continuous_denominator (y : Fin n → E) (ε : ℝ) :
     Continuous (denominator y ε) := by
   unfold denominator
-  exact continuous_finset_sum _ (fun i _ => continuous_score y ε i)
+  exact continuous_finsetSum _ (fun i _ => continuous_score y ε i)
 
 theorem denominator_pos (y : Fin n → E) (ε : ℝ) (x : E)
     (hcover : ∃ i : Fin n, ‖x - y i‖ < ε) :
@@ -133,7 +133,7 @@ theorem continuous_barycenter (K : Set E) (y : Fin n → E) (ε : ℝ)
     (hcover : ∀ x : K, ∃ i, ‖(x : E) - y i‖ < ε) :
     Continuous (fun x : K => barycenter y ε (x : E)) := by
   unfold barycenter
-  exact continuous_finset_sum _ (fun i _ =>
+  exact continuous_finsetSum _ (fun i _ =>
     (continuous_coefficient_on_compact K y ε i hcover).smul continuous_const)
 
 theorem weighted_distance_le (y : Fin n → E) (ε : ℝ) (x : E)
@@ -188,7 +188,7 @@ theorem continuous_simplexBarycenter (C : Set E) (hC : Convex ℝ C)
     (y : Fin n → E) (hy : ∀ i, y i ∈ C) :
     Continuous (simplexBarycenter C hC y hy) := by
   apply Continuous.subtype_mk
-  exact continuous_finset_sum _ (fun i _ =>
+  exact continuous_finsetSum _ (fun i _ =>
     ((continuous_apply i).comp continuous_subtype_val).smul continuous_const)
 
 theorem simplex_factorization (C K : Set E) (hC : Convex ℝ C)

@@ -1,0 +1,35 @@
+name: EMB library
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: library-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch Mathlib
+        run: lake exe cache get
+      - uses: actions/cache@v4
+        with:
+          path: .lake/build
+          key: emb-${{ github.sha }}
+          restore-keys: emb-
+      - name: Build library
+        run: lake build EMB
+      - name: Audit axioms and theorem list
+        run: lake env lean audit/Audit.lean
+      - name: Dependency usage of the principal result
+        run: lake env lean audit/Usage.lean

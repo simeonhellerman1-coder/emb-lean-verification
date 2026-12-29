@@ -133,7 +133,11 @@ theorem emb_energyReading_eq (t : Torus) (J : ℤ) (E : ℝ) :
       ((Real.exp (-(2*Real.pi*t.y) * E) : ℝ) : ℂ) * tp12_spinPhase t.x (J : ℝ) := by
   rw [← tp13_rowPhase_eq_spinPhase]
   unfold rowPhase energyReading beta
-  apply Complex.ext <;> simp
+  apply Complex.ext
+  · rw [Complex.re_ofReal_mul]
+    simp only [mul_zero, Real.exp_zero, one_mul]
+  · rw [Complex.im_ofReal_mul]
+    simp only [mul_zero, Real.exp_zero, one_mul]
 
 theorem emb_twoEnergy_rowTerm (E F : ℝ) (j : ℤ) (t : Torus) :
     rowTerm (tp13_twoEnergyCompactIntegral E F) j t =
@@ -190,8 +194,8 @@ theorem emb_density_integral (z : ℝ) (j J : ℤ) (y : ℝ) :
     dsimp only at hab
     nlinarith [mul_pos ha' hb']
   conv_lhs => rw [← himg]
-  rw [integral_image_eq_integral_abs_deriv_smul measurableSet_Ioi hder hinj,
-    ← integral_ofReal]
+  rw [integral_image_eq_integral_abs_deriv_smul measurableSet_Ioi hder hinj]
+  refine Eq.trans ?_ (integral_ofReal (𝕜 := ℂ))
   apply setIntegral_congr_fun measurableSet_Ioi
   intro v hv
   have hv' : (0 : ℝ) < v := hv
@@ -367,8 +371,9 @@ theorem embTail_hasSum_unit (E F : ℝ) (j : ℤ) (y : ℝ) (hy : 0 < y)
     have h := (Complex.hasSum_ofReal.2 (embCoeff_summable E F j y hy).hasSum).summable
     exact h.congr (fun J => (hcoef J).symm)
   have h := has_pointwise_sum_fourier_series_of_summable hsum (x : AddCircle (1 : ℝ))
-  have hv : G (x : AddCircle (1 : ℝ)) = embTail E F j y hy x :=
-    AddCircle.liftIco_zero_coe_apply hx
+  have hv : G (x : AddCircle (1 : ℝ)) = embTail E F j y hy x := by
+    change AddCircle.liftIco (1 : ℝ) 0 g (x : AddCircle (1 : ℝ)) = g x
+    exact AddCircle.liftIco_zero_coe_apply hx
   rw [hv] at h
   convert h using 1
   funext J

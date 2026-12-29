@@ -1,6 +1,7 @@
 name: Lean verification
 on:
   push:
+    branches-ignore: ['claude/**']
   pull_request:
   workflow_dispatch:
     inputs:

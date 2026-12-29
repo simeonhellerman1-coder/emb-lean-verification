@@ -9400,7 +9400,7 @@ theorem faceCarrier_eq_of_top
     (C : Finset (IterVertex V (n + 1)))
     (B : Finset (IterVertex V n))
     (hB : B ∈ C)
-    (ht : ∀ A ∈ C, A ⊆ B) :
+    (ht : ∀ (A : Finset (IterVertex V n)), A ∈ C → A ⊆ B) :
     faceCarrier (n + 1) C = faceCarrier n B := by
   rw [faceCarrier_succ]
   ext x

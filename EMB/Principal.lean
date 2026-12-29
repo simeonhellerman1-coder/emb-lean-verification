@@ -211,6 +211,12 @@ theorem reducedZ_eq (a : ℝ) (F : Finset (ℝ × ℝ)) (M : ℝ × ℝ → ℕ)
   · rw [Complex.im_ofReal_mul]
     exact congrArg (fun x => Real.sqrt τ.im * x) (hparts true)
 
+theorem summable_three {α β γ : Type} [Fintype α] [Fintype β] (f : α ⊕ (β ⊕ γ) → ℝ)
+    (h : Summable (fun q => f (Sum.inr (Sum.inr q)))) : Summable f :=
+  (HasSum.sum (f := f) (hasSum_fintype _)
+    (HasSum.sum (f := f ∘ Sum.inr) (hasSum_fintype _) h.hasSum)).summable
+
+set_option maxHeartbeats 4000000 in
 /-- **Principal result.** -/
 theorem principal_result (c : ℝ) (hc : 1 < c)
     (B : Finset (ℝ × ℝ)) (mult : ℝ × ℝ → ℕ)
@@ -436,7 +442,8 @@ theorem principal_result (c : ℝ) (hc : 1 < c)
       rw [← Real.exp_add, Nat.cast_one, one_mul, ← atomWeight_energy a q.1 (b q)]
       congr 1
       ring
-    exact (HasSum.sum (hasSum_fintype _) (HasSum.sum (hasSum_fintype _) hat.hasSum)).summable
+    apply summable_three
+    exact hat
   · intro g τ
     rw [hZ, hZ]
     exact hbmod g τ

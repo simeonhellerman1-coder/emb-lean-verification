@@ -5,6 +5,7 @@ import EMB.Integration.Arithmetic
 import EMB.Integration.SpectralIdentity
 import EMB.Integration.Restoration
 import EMB.Integration.Background
+import EMB.Integration.Modular
 import EMB.Schauder
 import EMB.Foundations.Part1
 import EMB.Foundations.Part2

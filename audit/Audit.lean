@@ -32,3 +32,5 @@ run_cmd do
       missing := missing + 1
       logError m!"missing audited theorem {t}"
   logInfo m!"TARGETS {targets.length} MISSING {missing}"
+
+#print axioms WP14.Terminal.emb_modular_completion

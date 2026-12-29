@@ -365,9 +365,12 @@ theorem emb_background_channel (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j
     apply Finset.sum_congr rfl
     intro i _
     split_ifs <;> ring
-  rw [hatoms, neg_mul]
-  change _ + (_ + -(tp12c_signedSpinMass I n j J * q)) = _
-  rw [hmass]
+  have hmass' : -tp12c_signedSpinMass I n j J *
+      (∫ w, tp12_partition_probe e t J w ∂embChi) =
+      -((∑ i ∈ I, n i * (if J = j i then q else 0)) -
+        (if J = 1 then q else 0) - (if J = -1 then q else 0)) := by
+    rw [← hmass, neg_mul]
+  rw [hatoms, hmass']
   unfold embFillerChannel
   by_cases h0 : J = 0
   · subst h0

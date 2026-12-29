@@ -31,3 +31,5 @@ jobs:
         run: lake build EMB
       - name: Audit axioms and theorem list
         run: lake env lean audit/Audit.lean
+      - name: Dependency usage of the principal result
+        run: lake env lean audit/Usage.lean

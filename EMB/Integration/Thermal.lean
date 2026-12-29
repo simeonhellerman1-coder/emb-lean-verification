@@ -72,6 +72,7 @@ theorem emb_ray_growth (N : ℤ → ℝ → ℝ) (D d : ℝ) (hD : 0 ≤ D) (hd 
       D * (|(J : ℝ)| + u^2) * Real.exp (d * Real.sqrt (|(J : ℝ)| + u^2))) :
     EmbGrowth (fun J u => 2 * N J u / Real.sqrt (2*|(J : ℝ)| + u^2)) := by
   refine ⟨2*D, d + 1, by positivity, by positivity, fun J u hu => ?_⟩
+  dsimp only
   have hE : 0 ≤ |(J : ℝ)| + u^2 := by positivity
   have hx := Real.sqrt_nonneg (|(J : ℝ)| + u^2)
   have hxx := Real.mul_self_sqrt hE
@@ -231,9 +232,9 @@ theorem EmbGrowth.thermal {f : ℤ → ℝ → ℝ} (hf : EmbGrowth f) (b : ℝ)
   have key : c * Real.sqrt (|(J : ℝ)| + u^2) + -b * (|(J : ℝ)| + u^2) ≤
       (c^2/(2*b) + b/2) + -(b/2) * Real.sqrt |(J : ℝ)| + -(b/2) * u := by
     have h1 : 0 ≤ (b/2) * (Real.sqrt (|(J : ℝ)| + u^2) - c/b)^2 := by positivity
-    have h2 : (b/2) * (Real.sqrt (|(J : ℝ)| + u^2) - c/b)^2 =
-        (b/2) * (Real.sqrt (|(J : ℝ)| + u^2))^2 -
-          c * Real.sqrt (|(J : ℝ)| + u^2) + c^2/(2*b) := by
+    have h2 : ∀ x : ℝ, (b/2) * (x - c/b)^2 =
+        (b/2) * x^2 - c * x + c^2/(2*b) := by
+      intro x
       field_simp
       ring
     have h3 : Real.sqrt |(J : ℝ)| + u ≤ (|(J : ℝ)| + u^2) + 1 := by

@@ -112,7 +112,7 @@ theorem emb_correctedSeed_expand (I : Finset ℕ) (n z : ℕ → ℝ) (j : ℕ �
       embImageRay (-a) 0 J u + (-1) * embImageRay (1-a) 1 J u +
       (-1) * embImageRay (1-a) (-1) J u + embImageRay (2-a) 0 J u +
       (∑ i ∈ I, n i * (embImageRay (z i) (j i) J u + (-1) * embBalanceRay (j i) J u)) +
-      embBalanceRay 1 J u + embBalanceRay (-1) J u +
+      embBalanceRay 1 J u + embBalanceRay (-1) J u + (-2) * embBalanceRay 0 J u +
       (-tp12c_signedSpinMass I n j J) * tp12c_directBalance u := by
   have hs : 2 * (∑ i ∈ I, n i *
       (tp12b_allImages (z i) (|(J : ℝ)|+u^2) (j i) J -
@@ -141,11 +141,12 @@ theorem emb_correctedSeed_bounded (I : Finset ℕ) (n z : ℕ → ℝ) (j : ℕ 
     (fun i u => n i * (embImageRay (z i) (j i) J u + (-1) * embBalanceRay (j i) J u))
     (fun i => ((embImageRay_bounded (z i) (j i) J).add
       ((embBalanceRay_bounded (j i) J).const_mul (-1))).const_mul (n i))
-  have h := ((((((((embImageRay_bounded (-a) 0 J).add
+  have h := (((((((((embImageRay_bounded (-a) 0 J).add
     ((embImageRay_bounded (1-a) 1 J).const_mul (-1))).add
     ((embImageRay_bounded (1-a) (-1) J).const_mul (-1))).add
     (embImageRay_bounded (2-a) 0 J)).add hsum).add
     (embBalanceRay_bounded 1 J)).add (embBalanceRay_bounded (-1) J)).add
+    ((embBalanceRay_bounded 0 J).const_mul (-2))).add
     (hd.const_mul (-tp12c_signedSpinMass I n j J)))
   intro R hR
   obtain ⟨M, hM⟩ := h R hR

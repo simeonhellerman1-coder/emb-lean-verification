@@ -982,13 +982,15 @@ def tp12c_directBalance (u : ℝ) : ℝ :=
 def tp12c_signedSpinMass {ι : Type*} (I : Finset ι)
     (n : ι → ℝ) (j : ι → ℤ) (J : ℤ) : ℝ :=
   (∑ i ∈ I, if j i = J then n i else 0) -
-    (if J = 1 then 1 else 0) - (if J = -1 then 1 else 0)
+    (if J = 1 then 1 else 0) - (if J = -1 then 1 else 0) +
+    (if J = 0 then 2 else 0)
 
 def tp12c_correctedSeed {ι : Type*} (I : Finset ι)
     (n z : ι → ℝ) (j : ι → ℤ) (a : ℝ) (J : ℤ) (u : ℝ) : ℝ :=
   tp12c_fullSeed I n z j a J u +
     2*(tp12b_balancingImage (|(J : ℝ)|+u^2) 1 J +
-       tp12b_balancingImage (|(J : ℝ)|+u^2) (-1) J) /
+       tp12b_balancingImage (|(J : ℝ)|+u^2) (-1) J -
+       2*tp12b_balancingImage (|(J : ℝ)|+u^2) 0 J) /
       Real.sqrt (2*|(J : ℝ)|+u^2) -
     tp12c_signedSpinMass I n j J * tp12c_directBalance u
 
@@ -1016,31 +1018,33 @@ theorem tp12c_directBalance_measurable : Measurable tp12c_directBalance := by
 theorem tp12c_signedSpinMass_upper {ι : Type*} (I : Finset ι)
     (n : ι → ℝ) (j : ι → ℤ) (J : ℤ)
     (hn : ∀ i ∈ I, 0 ≤ n i) :
-    tp12c_signedSpinMass I n j J ≤ ∑ i ∈ I, n i := by
+    tp12c_signedSpinMass I n j J ≤ (∑ i ∈ I, n i) + 2 := by
   have hs : (∑ i ∈ I, if j i = J then n i else 0) ≤ ∑ i ∈ I, n i := by
     apply Finset.sum_le_sum
     intro i hi
     split_ifs <;> simp_all
   have h1 : 0 ≤ (if J = 1 then (1:ℝ) else 0) := by split_ifs <;> norm_num
   have h2 : 0 ≤ (if J = -1 then (1:ℝ) else 0) := by split_ifs <;> norm_num
+  have h3 : (if J = 0 then (2:ℝ) else 0) ≤ 2 := by split_ifs <;> norm_num
   unfold tp12c_signedSpinMass
   linarith
 
 theorem tp12c_direct_subtraction_lower {ι : Type*} (I : Finset ι)
     (n : ι → ℝ) (j : ι → ℤ) (J : ℤ) (u : ℝ)
     (hn : ∀ i ∈ I, 0 ≤ n i) :
-    -(6*(∑ i ∈ I, n i)) ≤
+    -(6*((∑ i ∈ I, n i)+2)) ≤
       -(tp12c_signedSpinMass I n j J * tp12c_directBalance u) := by
   obtain ⟨h0,h6⟩ := tp12c_directBalance_bound u
-  have hs : 0 ≤ ∑ i ∈ I, n i := Finset.sum_nonneg hn
+  have hs : 0 ≤ (∑ i ∈ I, n i) + 2 := add_nonneg (Finset.sum_nonneg hn) (by norm_num)
   have h := mul_le_mul (tp12c_signedSpinMass_upper I n j J hn) h6 h0 hs
   linarith
 
 theorem tp12c_correctedSeed_measurable {ι : Type*} (I : Finset ι)
     (n z : ι → ℝ) (j : ι → ℤ) (a : ℝ) (J : ℤ) :
     Measurable (tp12c_correctedSeed I n z j a J) := by
-  have hb := (tp12c_balancing_ray_measurable 1 J).add
-    (tp12c_balancing_ray_measurable (-1) J)
+  have hb := ((tp12c_balancing_ray_measurable 1 J).add
+    (tp12c_balancing_ray_measurable (-1) J)).sub
+    ((tp12c_balancing_ray_measurable 0 J).const_mul 2)
   have hd : Measurable (fun u : ℝ => Real.sqrt (2*|(J : ℝ)|+u^2)) := by fun_prop
   exact ((tp12c_fullSeed_measurable I n z j a J).add
     ((measurable_const.mul hb).div hd)).sub
@@ -1055,7 +1059,7 @@ open MeasureTheory Set
 open scoped BigOperators
 
 def tp12c_vacBalanceConstant : ℝ :=
-  48*Real.pi^2*(∑' k : ℕ, 1/((k : ℝ)+1)^2)
+  96*Real.pi^2*(∑' k : ℕ, 1/((k : ℝ)+1)^2)
 
 theorem tp12c_vacBalanceConstant_nonneg : 0 ≤ tp12c_vacBalanceConstant := by
   unfold tp12c_vacBalanceConstant
@@ -1063,7 +1067,8 @@ theorem tp12c_vacBalanceConstant_nonneg : 0 ≤ tp12c_vacBalanceConstant := by
 
 theorem tp12c_vacBalance_normalized_bound (J : ℤ) (u : ℝ) :
     |2*(tp12b_balancingImage (|(J : ℝ)|+u^2) 1 J +
-       tp12b_balancingImage (|(J : ℝ)|+u^2) (-1) J) /
+       tp12b_balancingImage (|(J : ℝ)|+u^2) (-1) J -
+       2*tp12b_balancingImage (|(J : ℝ)|+u^2) 0 J) /
       Real.sqrt (2*|(J : ℝ)|+u^2)| ≤
       4*tp12c_vacBalanceConstant*Real.sqrt (|(J : ℝ)|+u^2) := by
   let E := |(J : ℝ)|+u^2
@@ -1071,19 +1076,26 @@ theorem tp12c_vacBalance_normalized_bound (J : ℤ) (u : ℝ) :
   have hE : 0 ≤ E := by dsimp [E]; positivity
   have hp : 0 ≤ E+(J : ℝ) := by dsimp [E]; linarith [neg_abs_le (J : ℝ),sq_nonneg u]
   have hm : 0 ≤ E-(J : ℝ) := by dsimp [E]; linarith [le_abs_self (J : ℝ),sq_nonneg u]
-  have h1 : |tp12b_balancingImage E 1 J| ≤ tp12c_vacBalanceConstant*E := by
+  have h1 : |tp12b_balancingImage E 1 J| ≤ tp12c_vacBalanceConstant*E/2 := by
     have h := tp12b_balancing_integrated_physical E 1 J hp hm
     change |tp12b_balancingImage E 1 J| ≤ _ at h
     norm_num at h
     unfold tp12c_vacBalanceConstant
     convert h using 1 <;> ring
-  have h2 : |tp12b_balancingImage E (-1) J| ≤ tp12c_vacBalanceConstant*E := by
+  have h0 : |tp12b_balancingImage E 0 J| ≤ tp12c_vacBalanceConstant*E/3 := by
+    have h := tp12b_balancing_integrated_physical E 0 J hp hm
+    change |tp12b_balancingImage E 0 J| ≤ _ at h
+    norm_num at h
+    unfold tp12c_vacBalanceConstant
+    convert h using 1 <;> ring
+  have h2 : |tp12b_balancingImage E (-1) J| ≤ tp12c_vacBalanceConstant*E/2 := by
     have h := tp12b_balancing_integrated_physical E (-1) J hp hm
     change |tp12b_balancingImage E (-1) J| ≤ _ at h
     norm_num at h
     unfold tp12c_vacBalanceConstant
     convert h using 1 <;> ring
-  change |2*(tp12b_balancingImage E 1 J+tp12b_balancingImage E (-1) J)/X| ≤ _
+  change |2*(tp12b_balancingImage E 1 J+tp12b_balancingImage E (-1) J-
+    2*tp12b_balancingImage E 0 J)/X| ≤ _
   have hx : Real.sqrt E ≤ X := Real.sqrt_le_sqrt (by dsimp [E]; linarith [abs_nonneg (J : ℝ)])
   by_cases hz : X = 0
   · rw [hz,div_zero,abs_zero]
@@ -1091,7 +1103,17 @@ theorem tp12c_vacBalance_normalized_bound (J : ℤ) (u : ℝ) :
   · have hxpos : 0 < X := lt_of_le_of_ne (Real.sqrt_nonneg _) (Ne.symm hz)
     rw [abs_div,abs_of_pos hxpos,abs_mul,abs_of_nonneg (by norm_num : (0:ℝ) ≤ 2)]
     apply (div_le_iff₀ hxpos).2
-    have hb := abs_add_le (tp12b_balancingImage E 1 J) (tp12b_balancingImage E (-1) J)
+    have hb : |tp12b_balancingImage E 1 J+tp12b_balancingImage E (-1) J-
+        2*tp12b_balancingImage E 0 J| ≤ |tp12b_balancingImage E 1 J| +
+        |tp12b_balancingImage E (-1) J| + 2*|tp12b_balancingImage E 0 J| := by
+      rw [abs_le]
+      constructor <;> linarith [neg_abs_le (tp12b_balancingImage E 1 J),
+        le_abs_self (tp12b_balancingImage E 1 J),
+        neg_abs_le (tp12b_balancingImage E (-1) J),
+        le_abs_self (tp12b_balancingImage E (-1) J),
+        neg_abs_le (tp12b_balancingImage E 0 J),
+        le_abs_self (tp12b_balancingImage E 0 J)]
+    have hcE : 0 ≤ tp12c_vacBalanceConstant*E := mul_nonneg tp12c_vacBalanceConstant_nonneg hE
     have hh := mul_le_mul_of_nonneg_left hx (show 0 ≤ 4*tp12c_vacBalanceConstant*Real.sqrt E by
       exact mul_nonneg (mul_nonneg (by norm_num) tp12c_vacBalanceConstant_nonneg) (Real.sqrt_nonneg _))
     have hsq := Real.sq_sqrt hE
@@ -1109,7 +1131,7 @@ theorem tp12c_correctedSeed_compact_lower {ι : Type*} (I : Finset ι)
   obtain ⟨M,hM,hm⟩ := tp12c_fullSeed_compact_lower I n z j a H hH
   have hc := tp12c_vacBalanceConstant_nonneg
   have hs : 0 ≤ ∑ i ∈ I, n i := Finset.sum_nonneg hn
-  refine ⟨M+4*tp12c_vacBalanceConstant*Real.sqrt H+6*(∑ i ∈ I,n i),by positivity,?_⟩
+  refine ⟨M+4*tp12c_vacBalanceConstant*Real.sqrt H+6*((∑ i ∈ I,n i)+2),by positivity,?_⟩
   intro J u hu hcut
   have h1 := hm J u hu hcut
   have h2 := tp12c_vacBalance_normalized_bound J u
@@ -1154,7 +1176,7 @@ theorem tp12c_correctedSeed_exterior {ι : Type*} (I : Finset ι)
             Real.exp (-q*Real.sqrt (|(J : ℝ)|+u^2))) := by
   obtain ⟨R,D,q,hR,hD,hq,he⟩ := tp12c_fullSeed_exterior I z n j a bL bR C δ r B
     ha hbL hbR hδ hC hB hBa hr hrL hrR hra hgap hstripgap hn hc₁ hc₂ hb₁ hb₂ hs hl hh
-  let P := 4*tp12c_vacBalanceConstant + 6*(∑ i ∈ I,n i)
+  let P := 4*tp12c_vacBalanceConstant + 6*((∑ i ∈ I,n i)+2)
   have hc := tp12c_vacBalanceConstant_nonneg
   have hn' : 0 ≤ ∑ i ∈ I,n i := Finset.sum_nonneg hn
   have hP : 0 ≤ P := by dsimp [P]; positivity
@@ -1208,13 +1230,13 @@ theorem tp12c_correctedSeed_exterior {ι : Type*} (I : Finset ι)
     nlinarith only [h1,h2]
   have hv := (abs_le.mp (tp12c_vacBalance_normalized_bound J u)).1
   have hd := tp12c_direct_subtraction_lower I n j J u hn
-  have hconst := mul_le_mul_of_nonneg_left hx1 (show 0 ≤ 6*(∑ i ∈ I,n i) by positivity)
+  have hconst := mul_le_mul_of_nonneg_left hx1 (show 0 ≤ 6*((∑ i ∈ I,n i)+2) by positivity)
   have hcorr : D*Real.exp (q*x)/x/2 ≤
       tp12c_correctedSeed I n z j a J u - tp12e_W J u := by
     unfold tp12c_correctedSeed
     change -(4*tp12c_vacBalanceConstant*x) ≤ _ at hv
     dsimp [P] at hpoly
-    change (6*(∑ i ∈ I,n i))*1 ≤ _ at hconst
+    change (6*((∑ i ∈ I,n i)+2))*1 ≤ _ at hconst
     dsimp [L] at hmain
     linarith
   have hpp : 0 < D*Real.exp (q*x)/x/2 := by positivity
@@ -2070,7 +2092,7 @@ theorem tp12c_correctedSeed_exterior_general {ι : Type*} (I : Finset ι)
             Real.exp (-q*Real.sqrt (|(J : ℝ)|+u^2))) := by
   obtain ⟨R,D,q,hR,hD,hq,he⟩ := tp12c_fullSeed_exterior_general I z n j a bL bR C δ r B
     ha hbL hbR hδ hC hB hBa hr hrL hrR hra hgap hstripgap hn hc₁ hc₂ hb₁ hb₂ hs hl hh
-  let P := 4*tp12c_vacBalanceConstant + 6*(∑ i ∈ I,n i)
+  let P := 4*tp12c_vacBalanceConstant + 6*((∑ i ∈ I,n i)+2)
   have hc := tp12c_vacBalanceConstant_nonneg
   have hn' : 0 ≤ ∑ i ∈ I,n i := Finset.sum_nonneg hn
   have hP : 0 ≤ P := by dsimp [P]; positivity
@@ -2124,13 +2146,13 @@ theorem tp12c_correctedSeed_exterior_general {ι : Type*} (I : Finset ι)
     nlinarith only [h1,h2]
   have hv := (abs_le.mp (tp12c_vacBalance_normalized_bound J u)).1
   have hd := tp12c_direct_subtraction_lower I n j J u hn
-  have hconst := mul_le_mul_of_nonneg_left hx1 (show 0 ≤ 6*(∑ i ∈ I,n i) by positivity)
+  have hconst := mul_le_mul_of_nonneg_left hx1 (show 0 ≤ 6*((∑ i ∈ I,n i)+2) by positivity)
   have hcorr : D*Real.exp (q*x)/x/2 ≤
       tp12c_correctedSeed I n z j a J u - tp12e_W J u := by
     unfold tp12c_correctedSeed
     change -(4*tp12c_vacBalanceConstant*x) ≤ _ at hv
     dsimp [P] at hpoly
-    change (6*(∑ i ∈ I,n i))*1 ≤ _ at hconst
+    change (6*((∑ i ∈ I,n i)+2))*1 ≤ _ at hconst
     dsimp [L] at hmain
     linarith
   have hpp : 0 < D*Real.exp (q*x)/x/2 := by positivity

@@ -260,14 +260,6 @@ theorem emb_seed_row (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j : ℕ →
     by_cases h : J = 0 <;> simp [h]
   rw [f0, f1, f2, f3, f4]
 
-theorem embImageRay_zero (J : ℤ) (v : ℝ) : embImageRay 0 0 J v = 0 := by
-  have h : tp12b_allImages 0 (|(J : ℝ)| + v^2) 0 J = 0 := by
-    unfold tp12b_allImages
-    simp [tp12b_physicalBalanced, tp12b_physicalChiral, tp12b_chiralFactor]
-  unfold embImageRay
-  rw [h]
-  simp
-
 /-! ### The background, channel by channel -/
 
 theorem emb_background_channel (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j : ℕ → ℤ) (K : ℕ)

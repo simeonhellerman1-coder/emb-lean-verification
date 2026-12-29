@@ -2,6 +2,7 @@ import EMB.Integration.Kernel
 import EMB.Integration.Existence
 import EMB.Integration.Thermal
 import EMB.Integration.Arithmetic
+import EMB.Integration.SpectralIdentity
 import EMB.Schauder
 import EMB.Foundations.Part1
 import EMB.Foundations.Part2

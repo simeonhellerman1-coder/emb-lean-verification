@@ -7,9 +7,9 @@ imports, `#print`/`#check` lines and a diagnostic `run_cmd` were dropped.
 | Modules | Source |
 |---|---|
 | `Schauder`, `SchauderApply` | JS_SCHAUDER_B_R16 |
-| `GateA` | TP13_EMB02_R81b |
+| `GateA` | TP13_EMB02_R82b |
 | `GateB` | TP12A_GATEB_R34 |
-| `GateC` | TP12B_GATEC_R71 |
+| `GateC` | TP12B_GATEC_R73 |
 | `GateD` | TP12C_GATED_R45b |
 | `GateE` | TP12E_GATEE_R38b |
 

@@ -1,3 +1,5 @@
+import EMB.Integration.Kernel
+import EMB.Integration.Existence
 import EMB.Schauder
 import EMB.Foundations.Part1
 import EMB.Foundations.Part2

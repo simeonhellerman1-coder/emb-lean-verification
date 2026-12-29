@@ -1,7 +1,7 @@
 import Mathlib
 import EMB.GateA.Base
 
-/-! Gate A: spectral Fourier identity (Appendix D), from R81b. -/
+/-! Gate A: spectral Fourier identity (Appendix D), from R82b. -/
 
 open MeasureTheory Set
 open scoped ENNReal
@@ -3325,4 +3325,1404 @@ theorem tp13_twoEnergy_profile_integral_norm_summable (σ : CompactIntegral) (j 
   exact hs'
 
 end
+end WP14.Terminal
+
+namespace WP14.Terminal
+
+noncomputable section
+
+open MeasureTheory Set
+open Wariorge.BalancedPoincare
+open Wariorge.SpinfulSpectralTests
+open scoped BigOperators
+
+/-!
+# R82 — Gate A, Steps 3.4–3.6
+
+Corrected consolidated development.
+
+3.4 Absolute summability and translation–integral interchange.
+3.5 Exact identification of canonical periodized residue coefficients.
+3.6 Concrete balanced two-energy spectral Fourier identity.
+
+Append to the cumulative R81 development.
+-/
+
+
+/-! ## Step 3.4 — Translation–integral interchange -/
+
+
+def tp13_twoEnergyShiftedRow
+    (m y a d E F : ℝ)
+    (j : ℤ) (u : ℝ) : ℂ :=
+  tp12_spinPhase (a / m) (j : ℝ) *
+    (tp12_balancedRowProfile
+      m y (u + d / m) E (j : ℝ) -
+     tp12_balancedRowProfile
+      m y (u + d / m) F (j : ℝ))
+
+
+theorem tp13_twoEnergyShiftedRow_integrable
+    (m y a d E F : ℝ)
+    (j : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Integrable
+      (tp13_twoEnergyShiftedRow m y a d E F j) := by
+  have hE :
+      Integrable
+        (fun u : ℝ =>
+          tp12_balancedRowProfile
+            m y (u + d / m) E (j : ℝ)) := by
+    exact
+      ((measurePreserving_add_right
+        (volume : Measure ℝ) (d / m)).integrable_comp_emb
+        (Homeomorph.addRight (d / m)).measurableEmbedding).mpr
+        (tp12_balancedRow_integrable
+          m y E (j : ℝ) hm hy)
+  have hF :
+      Integrable
+        (fun u : ℝ =>
+          tp12_balancedRowProfile
+            m y (u + d / m) F (j : ℝ)) := by
+    exact
+      ((measurePreserving_add_right
+        (volume : Measure ℝ) (d / m)).integrable_comp_emb
+        (Homeomorph.addRight (d / m)).measurableEmbedding).mpr
+        (tp12_balancedRow_integrable
+          m y F (j : ℝ) hm hy)
+  unfold tp13_twoEnergyShiftedRow
+  exact (hE.sub hF).const_mul _
+
+
+theorem tp13_twoEnergyFourierProfile_eq_shiftedRow
+    (m y a d E F : ℝ)
+    (j J k : ℤ)
+    (x : ℝ) :
+    tp13_twoEnergyFourierProfile
+      m y a d E F j J k x =
+    tp12_spinPhase (-x) (J : ℝ) *
+      tp13_twoEnergyShiftedRow
+        m y a d E F j (x + (k : ℝ)) := by
+  unfold tp13_twoEnergyFourierProfile
+    tp13_twoEnergyShiftedRow
+  rw [add_right_comm x (d / m) (k : ℝ)]
+
+
+theorem tp13_twoEnergyFourierProfile_integrable
+    (m y a d E F : ℝ)
+    (j J k : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Integrable
+      (tp13_twoEnergyFourierProfile
+        m y a d E F j J k) := by
+  let B : ℝ → ℂ :=
+    tp13_twoEnergyShiftedRow m y a d E F j
+  have hB : Integrable B :=
+    tp13_twoEnergyShiftedRow_integrable
+      m y a d E F j hm hy
+  have hb :
+      Integrable
+        (fun x : ℝ => B (x + (k : ℝ))) := by
+    exact
+      ((measurePreserving_add_right
+        (volume : Measure ℝ) (k : ℝ)).integrable_comp_emb
+        (Homeomorph.addRight (k : ℝ)).measurableEmbedding).mpr
+        hB
+  have hp :
+      Continuous
+        (fun x : ℝ =>
+          tp12_spinPhase (-x) (J : ℝ)) := by
+    unfold tp12_spinPhase
+    fun_prop
+  have hg :
+      Integrable
+        (fun x : ℝ =>
+          tp12_spinPhase (-x) (J : ℝ) *
+            B (x + (k : ℝ))) := by
+    apply hb.norm.mono'
+      (hp.aestronglyMeasurable.mul
+        hb.aestronglyMeasurable)
+    filter_upwards [] with x
+    change
+      ‖tp12_spinPhase (-x) (J : ℝ) *
+        B (x + (k : ℝ))‖ ≤
+      ‖B (x + (k : ℝ))‖
+    rw [norm_mul, tp13_spinPhase_norm, one_mul]
+  have hEq :
+      tp13_twoEnergyFourierProfile
+        m y a d E F j J k =
+      (fun x : ℝ =>
+        tp12_spinPhase (-x) (J : ℝ) *
+          B (x + (k : ℝ))) := by
+    funext x
+    exact
+      tp13_twoEnergyFourierProfile_eq_shiftedRow
+        m y a d E F j J k x
+  rw [hEq]
+  exact hg
+
+
+theorem tp13_twoEnergy_translation_integral_norm_summable
+    (m y a d E F : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Summable
+      (fun k : ℤ =>
+        ∫ x in Ico (0 : ℝ) 1,
+          ‖tp13_twoEnergyFourierProfile
+            m y a d E F j J k x‖) := by
+  let B : ℝ → ℂ :=
+    tp13_twoEnergyShiftedRow m y a d E F j
+  have hB : Integrable B :=
+    tp13_twoEnergyShiftedRow_integrable
+      m y a d E F j hm hy
+  have hs :=
+    tp13_cell_norm_integral_summable B J hB
+  have hEq :
+      (fun k : ℤ =>
+        ∫ x in Ico (0 : ℝ) 1,
+          ‖tp13_twoEnergyFourierProfile
+            m y a d E F j J k x‖) =
+      (fun k : ℤ =>
+        ∫ x in Ico (0 : ℝ) 1,
+          ‖tp12_spinPhase (-x) (J : ℝ) *
+            B (x + (k : ℝ))‖) := by
+    funext k
+    apply setIntegral_congr_fun measurableSet_Ico
+    intro x hx
+    exact congrArg norm (tp13_twoEnergyFourierProfile_eq_shiftedRow m y a d E F j J k x)
+  rw [hEq]
+  exact hs
+
+
+theorem tp13_twoEnergy_translation_coeff_norm_summable
+    (m y a d E F : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Summable
+      (fun k : ℤ =>
+        ‖∫ x in Ico (0 : ℝ) 1,
+          tp13_twoEnergyFourierProfile
+            m y a d E F j J k x‖) := by
+  exact Summable.of_nonneg_of_le
+    (fun k => norm_nonneg _)
+    (fun k => norm_integral_le_integral_norm _)
+    (tp13_twoEnergy_translation_integral_norm_summable
+      m y a d E F j J hm hy)
+
+
+-- Corrected orientation of integral–sum interchange.
+
+theorem tp13_twoEnergy_translation_interchange
+    (m y a d E F : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    (∑' k : ℤ,
+      ∫ x in Ico (0 : ℝ) 1,
+        tp13_twoEnergyFourierProfile
+          m y a d E F j J k x) =
+    ∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_twoEnergyFourierProfile
+          m y a d E F j J k x := by
+  have hi (k : ℤ) :
+      IntegrableOn
+        (tp13_twoEnergyFourierProfile
+          m y a d E F j J k)
+        (Ico 0 1) :=
+    (tp13_twoEnergyFourierProfile_integrable
+      m y a d E F j J k hm hy).integrableOn
+  exact
+    (integral_tsum_of_summable_integral_norm
+      hi
+      (tp13_twoEnergy_translation_integral_norm_summable
+        m y a d E F j J hm hy))
+
+
+theorem tp13_twoEnergy_translation_unfold
+    (m y a d E F : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    (∑' k : ℤ,
+      ∫ x in Ico (0 : ℝ) 1,
+        tp13_twoEnergyFourierProfile
+          m y a d E F j J k x) =
+    ∫ x : ℝ,
+      tp12_spinPhase (-x) (J : ℝ) *
+        tp13_twoEnergyShiftedRow
+          m y a d E F j x := by
+  let B : ℝ → ℂ :=
+    tp13_twoEnergyShiftedRow m y a d E F j
+  have hB : Integrable B :=
+    tp13_twoEnergyShiftedRow_integrable
+      m y a d E F j hm hy
+  calc
+    _ = ∑' k : ℤ,
+        ∫ x in Ico (0 : ℝ) 1,
+          tp12_spinPhase (-x) (J : ℝ) *
+            B (x + (k : ℝ)) := by
+      apply tsum_congr
+      intro k
+      apply setIntegral_congr_fun measurableSet_Ico
+      intro x hx
+      exact
+        tp13_twoEnergyFourierProfile_eq_shiftedRow
+          m y a d E F j J k x
+    _ = _ :=
+      tp13_unfold_integer_cells B J hB
+
+
+theorem tp13_twoEnergy_periodized_fourier
+    (m y a d E F : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_twoEnergyFourierProfile
+          m y a d E F j J k x) =
+    ∫ x : ℝ,
+      tp12_spinPhase (-x) (J : ℝ) *
+        tp13_twoEnergyShiftedRow
+          m y a d E F j x := by
+  rw [← tp13_twoEnergy_translation_interchange
+    m y a d E F j J hm hy]
+  exact tp13_twoEnergy_translation_unfold
+    m y a d E F j J hm hy
+
+
+theorem tp13_dependentTwoEnergyProfile_explicit
+    (j J : ℤ)
+    (y E F : ℝ)
+    (m : {m : ℤ // 0 < m})
+    (r : {r : ℤ //
+      0 ≤ r ∧ r < m.val ∧ IsCoprime m.val r})
+    (k : ℤ)
+    (x : ℝ) :
+    tp13_dependentTwoEnergyProfile
+      j J y E F ⟨m, r, k⟩ x =
+    tp13_twoEnergyFourierProfile
+      (m.val.toNat : ℝ)
+      y
+      (↑(Nat.gcdA r.val.toNat m.val.toNat %
+        (m.val.toNat : ℤ)) : ℝ)
+      (r.val.toNat : ℝ)
+      E F j J k x := by
+  rfl
+
+
+theorem tp13_dependent_twoEnergy_translation_interchange
+    (j J : ℤ)
+    (y E F : ℝ)
+    (hy : 0 < y)
+    (m : {m : ℤ // 0 < m})
+    (r : {r : ℤ //
+      0 ≤ r ∧ r < m.val ∧ IsCoprime m.val r}) :
+    (∑' k : ℤ,
+      ∫ x in Ico (0 : ℝ) 1,
+        tp13_dependentTwoEnergyProfile
+          j J y E F ⟨m, r, k⟩ x) =
+    ∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_dependentTwoEnergyProfile
+          j J y E F ⟨m, r, k⟩ x := by
+  have hmNat : 0 < m.val.toNat := by
+    have hm := m.property
+    omega
+  have hmReal : (m.val.toNat : ℝ) ≠ 0 := by
+    exact ne_of_gt (by exact_mod_cast hmNat)
+  simpa only [tp13_dependentTwoEnergyProfile_explicit]
+    using
+      (tp13_twoEnergy_translation_interchange
+        (m.val.toNat : ℝ)
+        y
+        (↑(Nat.gcdA r.val.toNat m.val.toNat %
+          (m.val.toNat : ℤ)) : ℝ)
+        (r.val.toNat : ℝ)
+        E F j J hmReal hy)
+
+
+-- Terminal Step 3.4.
+
+set_option maxHeartbeats 2000000 in
+theorem tp13_twoEnergy_nested_periodized_fourier
+    (σ : CompactIntegral)
+    (j J : ℤ)
+    (E F : ℝ)
+    (he : ∀ t : ℝ,
+      σ.eval (expDifference t) =
+      expDifference t E - expDifference t F)
+    (y : ℝ)
+    (hy : 0 < y)
+    (hi : ∀ i,
+      IntegrableOn
+        (tp13_actualFourierTerm σ j J y hy i)
+        (Ico 0 1)) :
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' i,
+        tp13_actualFourierTerm σ j J y hy i x) =
+      (∫ x in Ico (0 : ℝ) 1,
+        tp13_actualFourierTerm σ j J y hy
+          tp13_identity_class x) +
+      ∑' m : {m : ℤ // 0 < m},
+        ∑' r : {r : ℤ //
+          0 ≤ r ∧ r < m.val ∧ IsCoprime m.val r},
+          ∫ x in Ico (0 : ℝ) 1,
+            ∑' k : ℤ,
+              tp13_dependentTwoEnergyProfile
+                j J y E F ⟨m, r, k⟩ x := by
+  rw [tp13_twoEnergy_nested_fourier_profile
+    σ j J E F he y hy hi]
+  congr 1
+  apply tsum_congr
+  intro m
+  apply tsum_congr
+  intro r
+  exact tp13_dependent_twoEnergy_translation_interchange
+    j J y E F hy m r
+
+
+/-! ## Step 3.5 — Canonical periodized residue identification -/
+
+
+def tp13_singleEnergyShiftedRow
+    (m y a d E : ℝ)
+    (j : ℤ)
+    (u : ℝ) : ℂ :=
+  tp12_spinPhase (a / m) (j : ℝ) *
+    tp12_balancedRowProfile
+      m y (u + d / m) E (j : ℝ)
+
+
+def tp13_singleEnergyFourierProfile
+    (m y a d E : ℝ)
+    (j J k : ℤ)
+    (x : ℝ) : ℂ :=
+  tp12_spinPhase (-x) (J : ℝ) *
+    tp13_singleEnergyShiftedRow
+      m y a d E j (x + (k : ℝ))
+
+
+theorem tp13_singleEnergyShiftedRow_integrable
+    (m y a d E : ℝ)
+    (j : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Integrable
+      (tp13_singleEnergyShiftedRow
+        m y a d E j) := by
+  have h :
+      Integrable
+        (fun u : ℝ =>
+          tp12_balancedRowProfile
+            m y (u + d / m) E (j : ℝ)) := by
+    exact
+      ((measurePreserving_add_right
+        (volume : Measure ℝ) (d / m)).integrable_comp_emb
+        (Homeomorph.addRight (d / m)).measurableEmbedding).mpr
+        (tp12_balancedRow_integrable
+          m y E (j : ℝ) hm hy)
+  unfold tp13_singleEnergyShiftedRow
+  exact h.const_mul _
+
+
+theorem tp13_twoEnergyFourierProfile_sub
+    (m y a d E F : ℝ)
+    (j J k : ℤ)
+    (x : ℝ) :
+    tp13_twoEnergyFourierProfile
+      m y a d E F j J k x =
+    tp13_singleEnergyFourierProfile
+      m y a d E j J k x -
+    tp13_singleEnergyFourierProfile
+      m y a d F j J k x := by
+  unfold tp13_twoEnergyFourierProfile
+    tp13_singleEnergyFourierProfile
+    tp13_singleEnergyShiftedRow
+  rw [add_right_comm x (d / m) (k : ℝ)]
+  ring
+
+
+theorem tp13_singleEnergyFourierProfile_integrable
+    (m y a d E : ℝ)
+    (j J k : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Integrable
+      (tp13_singleEnergyFourierProfile
+        m y a d E j J k) := by
+  let B : ℝ → ℂ :=
+    tp13_singleEnergyShiftedRow
+      m y a d E j
+  have hB : Integrable B :=
+    tp13_singleEnergyShiftedRow_integrable
+      m y a d E j hm hy
+  have hb :
+      Integrable
+        (fun x : ℝ =>
+          B (x + (k : ℝ))) := by
+    exact
+      ((measurePreserving_add_right
+        (volume : Measure ℝ) (k : ℝ)).integrable_comp_emb
+        (Homeomorph.addRight (k : ℝ)).measurableEmbedding).mpr
+        hB
+  have hp :
+      Continuous
+        (fun x : ℝ =>
+          tp12_spinPhase (-x) (J : ℝ)) := by
+    unfold tp12_spinPhase
+    fun_prop
+  change Integrable
+    (fun x : ℝ =>
+      tp12_spinPhase (-x) (J : ℝ) *
+        B (x + (k : ℝ)))
+  apply hb.norm.mono'
+    (hp.aestronglyMeasurable.mul
+      hb.aestronglyMeasurable)
+  filter_upwards [] with x
+  change ‖tp12_spinPhase (-x) (J : ℝ) * B (x + (k : ℝ))‖ ≤ ‖B (x + (k : ℝ))‖
+  rw [norm_mul, tp13_spinPhase_norm, one_mul]
+
+
+theorem tp13_singleEnergy_translation_norm_summable
+    (m y a d E : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Summable
+      (fun k : ℤ =>
+        ∫ x in Ico (0 : ℝ) 1,
+          ‖tp13_singleEnergyFourierProfile
+            m y a d E j J k x‖) := by
+  exact tp13_cell_norm_integral_summable
+    (tp13_singleEnergyShiftedRow
+      m y a d E j)
+    J
+    (tp13_singleEnergyShiftedRow_integrable
+      m y a d E j hm hy)
+
+
+theorem tp13_singleEnergy_translation_coeff_summable
+    (m y a d E : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    Summable
+      (fun k : ℤ =>
+        ∫ x in Ico (0 : ℝ) 1,
+          tp13_singleEnergyFourierProfile
+            m y a d E j J k x) := by
+  have hs :
+      Summable
+        (fun k : ℤ =>
+          ‖∫ x in Ico (0 : ℝ) 1,
+            tp13_singleEnergyFourierProfile
+              m y a d E j J k x‖) :=
+    Summable.of_nonneg_of_le
+      (fun k => norm_nonneg _)
+      (fun k => norm_integral_le_integral_norm _)
+      (tp13_singleEnergy_translation_norm_summable
+        m y a d E j J hm hy)
+  exact hs.of_norm
+
+
+-- Corrected orientation of integral–sum interchange.
+
+theorem tp13_singleEnergy_translation_interchange
+    (m y a d E : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    (∑' k : ℤ,
+      ∫ x in Ico (0 : ℝ) 1,
+        tp13_singleEnergyFourierProfile
+          m y a d E j J k x) =
+    ∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_singleEnergyFourierProfile
+          m y a d E j J k x := by
+  have hi (k : ℤ) :
+      IntegrableOn
+        (tp13_singleEnergyFourierProfile
+          m y a d E j J k)
+        (Ico 0 1) :=
+    (tp13_singleEnergyFourierProfile_integrable
+      m y a d E j J k hm hy).integrableOn
+  exact
+    (integral_tsum_of_summable_integral_norm
+      hi
+      (tp13_singleEnergy_translation_norm_summable
+        m y a d E j J hm hy))
+
+
+-- Separate the signed contributions at the level
+-- of absolutely summable integrated coefficients.
+
+theorem tp13_twoEnergy_periodized_sub
+    (m y a d E F : ℝ)
+    (j J : ℤ)
+    (hm : m ≠ 0)
+    (hy : 0 < y) :
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_twoEnergyFourierProfile
+          m y a d E F j J k x) =
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_singleEnergyFourierProfile
+          m y a d E j J k x) -
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_singleEnergyFourierProfile
+          m y a d F j J k x) := by
+  rw [← tp13_twoEnergy_translation_interchange
+    m y a d E F j J hm hy]
+  rw [← tp13_singleEnergy_translation_interchange
+    m y a d E j J hm hy]
+  rw [← tp13_singleEnergy_translation_interchange
+    m y a d F j J hm hy]
+  have hE :=
+    tp13_singleEnergy_translation_coeff_summable
+      m y a d E j J hm hy
+  have hF :=
+    tp13_singleEnergy_translation_coeff_summable
+      m y a d F j J hm hy
+  calc
+    _ = ∑' k : ℤ,
+        ((∫ x in Ico (0 : ℝ) 1,
+          tp13_singleEnergyFourierProfile
+            m y a d E j J k x) -
+         (∫ x in Ico (0 : ℝ) 1,
+          tp13_singleEnergyFourierProfile
+            m y a d F j J k x)) := by
+      apply tsum_congr
+      intro k
+      have hiE :
+          IntegrableOn
+            (tp13_singleEnergyFourierProfile
+              m y a d E j J k)
+            (Ico 0 1) :=
+        (tp13_singleEnergyFourierProfile_integrable
+          m y a d E j J k hm hy).integrableOn
+      have hiF :
+          IntegrableOn
+            (tp13_singleEnergyFourierProfile
+              m y a d F j J k)
+            (Ico 0 1) :=
+        (tp13_singleEnergyFourierProfile_integrable
+          m y a d F j J k hm hy).integrableOn
+      calc
+        _ = ∫ x in Ico (0 : ℝ) 1,
+            (tp13_singleEnergyFourierProfile
+              m y a d E j J k x -
+             tp13_singleEnergyFourierProfile
+              m y a d F j J k x) := by
+          apply setIntegral_congr_fun measurableSet_Ico
+          intro x hx
+          exact tp13_twoEnergyFourierProfile_sub
+            m y a d E F j J k x
+        _ = _ := integral_sub hiE hiF
+    _ = _ := hE.tsum_sub hF
+
+
+def tp13_singleEnergyResidueCoefficient
+    (m : ℕ)
+    (j J : ℤ)
+    (y E : ℝ)
+    (p : ℤ × ℤ) : ℂ :=
+  ∫ x in Ico (0 : ℝ) 1,
+    ∑' k : ℤ,
+      tp13_singleEnergyFourierProfile
+        (m : ℝ) y
+        (p.1 : ℝ) (p.2 : ℝ)
+        E j J k x
+
+
+def tp13_twoEnergyResidueCoefficient
+    (m : ℕ)
+    (j J : ℤ)
+    (y E F : ℝ)
+    (p : ℤ × ℤ) : ℂ :=
+  ∫ x in Ico (0 : ℝ) 1,
+    ∑' k : ℤ,
+      tp13_twoEnergyFourierProfile
+        (m : ℝ) y
+        (p.1 : ℝ) (p.2 : ℝ)
+        E F j J k x
+
+
+theorem tp13_twoEnergyResidueCoefficient_sub
+    (m : ℕ)
+    (j J : ℤ)
+    (y E F : ℝ)
+    (p : ℤ × ℤ)
+    (hm : 0 < m)
+    (hy : 0 < y) :
+    tp13_twoEnergyResidueCoefficient
+      m j J y E F p =
+    tp13_singleEnergyResidueCoefficient
+      m j J y E p -
+    tp13_singleEnergyResidueCoefficient
+      m j J y F p := by
+  have hmR : (m : ℝ) ≠ 0 := by
+    exact ne_of_gt (by exact_mod_cast hm)
+  exact tp13_twoEnergy_periodized_sub
+    (m : ℝ) y
+    (p.1 : ℝ) (p.2 : ℝ)
+    E F j J hmR hy
+
+
+-- Explicit finite-sum, integral, and translation-sum
+-- congruence against the certified R80 definition.
+
+theorem tp13_singleEnergyResidue_sum_eq_periodizedCoefficient
+    (n : ℕ)
+    (j J : ℤ)
+    (y E : ℝ) :
+    (∑ p ∈ tp13_modularResidues (n + 1),
+      tp13_singleEnergyResidueCoefficient
+        (n + 1) j J y E p) =
+    tp13_periodizedCoefficient
+      n j J y E := by
+  unfold tp13_periodizedCoefficient
+    tp13_singleEnergyResidueCoefficient
+    tp13_singleEnergyFourierProfile
+    tp13_singleEnergyShiftedRow
+  apply Finset.sum_congr rfl
+  intro p hp
+  apply setIntegral_congr_fun measurableSet_Ico
+  intro x hx
+  apply tsum_congr
+  intro k
+  rfl
+
+
+theorem tp13_twoEnergyResidue_sum_eq_periodized_sub
+    (n : ℕ)
+    (j J : ℤ)
+    (y E F : ℝ)
+    (hy : 0 < y) :
+    (∑ p ∈ tp13_modularResidues (n + 1),
+      tp13_twoEnergyResidueCoefficient
+        (n + 1) j J y E F p) =
+    tp13_periodizedCoefficient n j J y E -
+    tp13_periodizedCoefficient n j J y F := by
+  calc
+    _ = ∑ p ∈ tp13_modularResidues (n + 1),
+        (tp13_singleEnergyResidueCoefficient
+          (n + 1) j J y E p -
+         tp13_singleEnergyResidueCoefficient
+          (n + 1) j J y F p) := by
+      apply Finset.sum_congr rfl
+      intro p hp
+      exact tp13_twoEnergyResidueCoefficient_sub
+        (n + 1) j J y E F p
+        (Nat.succ_pos n) hy
+    _ = _ := by
+      simp only [
+        Finset.sum_sub_distrib,
+        tp13_singleEnergyResidue_sum_eq_periodizedCoefficient]
+
+
+-- Explicit subtype equivalence.
+-- No dependent transport is used for the underlying
+-- integer residue coordinate.
+
+def tp13_denominatorResidueEquiv
+    (n : ℕ) :
+    {r : ℤ //
+      0 ≤ r ∧
+      r < (tp13_positiveDenominatorEquiv n).val ∧
+      IsCoprime
+        (tp13_positiveDenominatorEquiv n).val r} ≃
+    tp13_IntPrimitiveResidue (n + 1) where
+
+  toFun r := by
+    refine ⟨r.val, r.property.1, ?_, ?_⟩
+    · simpa only [
+        tp13_positiveDenominatorEquiv_val,
+        Nat.cast_add, Nat.cast_one]
+        using r.property.2.1
+    · simpa only [
+        tp13_positiveDenominatorEquiv_val,
+        Nat.cast_add, Nat.cast_one]
+        using r.property.2.2
+
+  invFun r := by
+    refine ⟨r.val, r.property.1, ?_, ?_⟩
+    · simpa only [
+        tp13_positiveDenominatorEquiv_val,
+        Nat.cast_add, Nat.cast_one]
+        using r.property.2.1
+    · simpa only [
+        tp13_positiveDenominatorEquiv_val,
+        Nat.cast_add, Nat.cast_one]
+        using r.property.2.2
+
+  left_inv r := Subtype.ext rfl
+
+  right_inv r := Subtype.ext rfl
+
+
+def tp13_denominatorCanonicalResidueEquiv
+    (n : ℕ) :
+    {r : ℤ //
+      0 ≤ r ∧
+      r < (tp13_positiveDenominatorEquiv n).val ∧
+      IsCoprime
+        (tp13_positiveDenominatorEquiv n).val r} ≃
+    {p : ℤ × ℤ //
+      p ∈ tp13_modularResidues (n + 1)} :=
+  (tp13_denominatorResidueEquiv n).trans
+    (tp13_integerCanonicalResidueEquiv (n + 1))
+
+
+-- Expose the actual arithmetic construction before
+-- applying definitional reduction.
+
+theorem tp13_denominatorCanonicalResidueEquiv_val
+    (n : ℕ)
+    (r : {r : ℤ //
+      0 ≤ r ∧
+      r < (tp13_positiveDenominatorEquiv n).val ∧
+      IsCoprime
+        (tp13_positiveDenominatorEquiv n).val r}) :
+    (tp13_denominatorCanonicalResidueEquiv
+      n r).val =
+    (Nat.gcdA r.val.toNat (n + 1) %
+      ((n + 1 : ℕ) : ℤ),
+      (r.val.toNat : ℤ)) := by
+  change
+    tp13_canonicalResiduePair (n + 1)
+      (tp13_primitiveResidueEquiv (n + 1)
+        (tp13_denominatorResidueEquiv n r)) =
+    _
+  rfl
+
+
+theorem tp13_positiveDenominatorEquiv_toNat
+    (n : ℕ) :
+    (tp13_positiveDenominatorEquiv n).val.toNat =
+      n + 1 := by
+  change ((n : ℤ) + 1).toNat = n + 1
+  omega
+
+
+-- Consolidated canonical profile rewrites.
+
+theorem tp13_dependentTwoEnergyProfile_canonical
+    (n : ℕ)
+    (j J : ℤ)
+    (y E F : ℝ)
+    (r : {r : ℤ //
+      0 ≤ r ∧
+      r < (tp13_positiveDenominatorEquiv n).val ∧
+      IsCoprime
+        (tp13_positiveDenominatorEquiv n).val r})
+    (k : ℤ)
+    (x : ℝ) :
+    let p :=
+      (tp13_denominatorCanonicalResidueEquiv
+        n r).val
+    tp13_dependentTwoEnergyProfile
+      j J y E F
+      ⟨tp13_positiveDenominatorEquiv n, r, k⟩ x =
+    tp13_twoEnergyFourierProfile
+      ((n + 1 : ℕ) : ℝ)
+      y (p.1 : ℝ) (p.2 : ℝ)
+      E F j J k x := by
+  dsimp only
+  simp only [
+    tp13_dependentTwoEnergyProfile_explicit,
+    tp13_positiveDenominatorEquiv_toNat,
+    tp13_denominatorCanonicalResidueEquiv_val,
+    Int.cast_natCast]
+
+
+theorem tp13_dependentTwoEnergy_periodized_canonical
+    (n : ℕ)
+    (j J : ℤ)
+    (y E F : ℝ)
+    (r : {r : ℤ //
+      0 ≤ r ∧
+      r < (tp13_positiveDenominatorEquiv n).val ∧
+      IsCoprime
+        (tp13_positiveDenominatorEquiv n).val r}) :
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' k : ℤ,
+        tp13_dependentTwoEnergyProfile
+          j J y E F
+          ⟨tp13_positiveDenominatorEquiv n, r, k⟩ x) =
+    tp13_twoEnergyResidueCoefficient
+      (n + 1) j J y E F
+      (tp13_denominatorCanonicalResidueEquiv
+        n r).val := by
+  unfold tp13_twoEnergyResidueCoefficient
+  apply setIntegral_congr_fun measurableSet_Ico
+  intro x hx
+  apply tsum_congr
+  intro k
+  exact tp13_dependentTwoEnergyProfile_canonical
+    n j J y E F r k x
+
+
+theorem tp13_dependentTwoEnergy_residue_sum
+    (n : ℕ)
+    (j J : ℤ)
+    (y E F : ℝ) :
+    (∑' r : {r : ℤ //
+      0 ≤ r ∧
+      r < (tp13_positiveDenominatorEquiv n).val ∧
+      IsCoprime
+        (tp13_positiveDenominatorEquiv n).val r},
+      ∫ x in Ico (0 : ℝ) 1,
+        ∑' k : ℤ,
+          tp13_dependentTwoEnergyProfile
+            j J y E F
+            ⟨tp13_positiveDenominatorEquiv n, r, k⟩ x) =
+    ∑ p ∈ tp13_modularResidues (n + 1),
+      tp13_twoEnergyResidueCoefficient
+        (n + 1) j J y E F p := by
+  calc
+    _ = ∑' r : {r : ℤ //
+        0 ≤ r ∧
+        r < (tp13_positiveDenominatorEquiv n).val ∧
+        IsCoprime
+          (tp13_positiveDenominatorEquiv n).val r},
+        tp13_twoEnergyResidueCoefficient
+          (n + 1) j J y E F
+          (tp13_denominatorCanonicalResidueEquiv
+            n r).val := by
+      apply tsum_congr
+      intro r
+      exact tp13_dependentTwoEnergy_periodized_canonical
+        n j J y E F r
+    _ = ∑' p : {p : ℤ × ℤ //
+          p ∈ tp13_modularResidues (n + 1)},
+        tp13_twoEnergyResidueCoefficient
+          (n + 1) j J y E F p.val := by
+      exact
+        (tp13_denominatorCanonicalResidueEquiv n).tsum_eq
+          (fun p : {p : ℤ × ℤ //
+            p ∈ tp13_modularResidues (n + 1)} =>
+            tp13_twoEnergyResidueCoefficient
+              (n + 1) j J y E F p.val)
+    _ = _ :=
+      tp13_canonicalResidue_tsum_finset
+        (n + 1)
+        (tp13_twoEnergyResidueCoefficient
+          (n + 1) j J y E F)
+
+
+theorem tp13_dependentTwoEnergy_residue_periodized_sub
+    (n : ℕ)
+    (j J : ℤ)
+    (y E F : ℝ)
+    (hy : 0 < y) :
+    (∑' r : {r : ℤ //
+      0 ≤ r ∧
+      r < (tp13_positiveDenominatorEquiv n).val ∧
+      IsCoprime
+        (tp13_positiveDenominatorEquiv n).val r},
+      ∫ x in Ico (0 : ℝ) 1,
+        ∑' k : ℤ,
+          tp13_dependentTwoEnergyProfile
+            j J y E F
+            ⟨tp13_positiveDenominatorEquiv n, r, k⟩ x) =
+    tp13_periodizedCoefficient n j J y E -
+    tp13_periodizedCoefficient n j J y F := by
+  rw [tp13_dependentTwoEnergy_residue_sum
+    n j J y E F]
+  exact tp13_twoEnergyResidue_sum_eq_periodized_sub
+    n j J y E F hy
+
+
+set_option maxHeartbeats 2000000 in
+theorem tp13_twoEnergy_nested_periodized_identification
+    (j J : ℤ)
+    (y E F : ℝ)
+    (hy : 0 < y) :
+    (∑' m : {m : ℤ // 0 < m},
+      ∑' r : {r : ℤ //
+        0 ≤ r ∧ r < m.val ∧ IsCoprime m.val r},
+        ∫ x in Ico (0 : ℝ) 1,
+          ∑' k : ℤ,
+            tp13_dependentTwoEnergyProfile
+              j J y E F ⟨m, r, k⟩ x) =
+    ∑' n : ℕ,
+      (tp13_periodizedCoefficient n j J y E -
+       tp13_periodizedCoefficient n j J y F) := by
+  calc
+    _ = ∑' n : ℕ,
+        ∑' r : {r : ℤ //
+          0 ≤ r ∧
+          r < (tp13_positiveDenominatorEquiv n).val ∧
+          IsCoprime
+            (tp13_positiveDenominatorEquiv n).val r},
+          ∫ x in Ico (0 : ℝ) 1,
+            ∑' k : ℤ,
+              tp13_dependentTwoEnergyProfile
+                j J y E F
+                ⟨tp13_positiveDenominatorEquiv n, r, k⟩ x := by
+      exact tp13_denominator_tsum_reindex
+        (fun m : {m : ℤ // 0 < m} =>
+          ∑' r : {r : ℤ //
+            0 ≤ r ∧ r < m.val ∧ IsCoprime m.val r},
+            ∫ x in Ico (0 : ℝ) 1,
+              ∑' k : ℤ,
+                tp13_dependentTwoEnergyProfile
+                  j J y E F ⟨m, r, k⟩ x)
+    _ = _ := by
+      apply tsum_congr
+      intro n
+      exact tp13_dependentTwoEnergy_residue_periodized_sub
+        n j J y E F hy
+
+
+theorem tp13_twoEnergy_periodizedCoefficient_norm_summable
+    (j J : ℤ)
+    (y E F : ℝ)
+    (hy : 0 < y) :
+    Summable
+      (fun n : ℕ =>
+        ‖tp13_periodizedCoefficient n j J y E -
+         tp13_periodizedCoefficient n j J y F‖) := by
+  have hE :=
+    tp13_periodizedCoefficient_norm_summable
+      j J y E hy
+  have hF :=
+    tp13_periodizedCoefficient_norm_summable
+      j J y F hy
+  apply Summable.of_nonneg_of_le
+    (fun n => norm_nonneg _)
+    _
+    (hE.add hF)
+  intro n
+  exact norm_sub_le _ _
+
+
+theorem tp13_twoEnergy_periodizedCoefficient_tsum_sub
+    (j J : ℤ)
+    (y E F : ℝ)
+    (hy : 0 < y) :
+    (∑' n : ℕ,
+      (tp13_periodizedCoefficient n j J y E -
+       tp13_periodizedCoefficient n j J y F)) =
+    (∑' n : ℕ,
+      tp13_periodizedCoefficient n j J y E) -
+    (∑' n : ℕ,
+      tp13_periodizedCoefficient n j J y F) := by
+  have hE :=
+    (tp13_periodizedCoefficient_norm_summable
+      j J y E hy).of_norm
+  have hF :=
+    (tp13_periodizedCoefficient_norm_summable
+      j J y F hy).of_norm
+  exact hE.tsum_sub hF
+
+
+-- Terminal Step 3.5.
+-- Consolidated rewrite sequence.
+
+set_option maxHeartbeats 2000000 in
+theorem tp13_actual_twoEnergy_periodizedCoefficient
+    (σ : CompactIntegral)
+    (j J : ℤ)
+    (E F : ℝ)
+    (he : ∀ t : ℝ,
+      σ.eval (expDifference t) =
+        expDifference t E - expDifference t F)
+    (y : ℝ)
+    (hy : 0 < y)
+    (hi : ∀ i,
+      IntegrableOn
+        (tp13_actualFourierTerm σ j J y hy i)
+        (Ico 0 1)) :
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' i,
+        tp13_actualFourierTerm σ j J y hy i x) =
+    (∫ x in Ico (0 : ℝ) 1,
+      tp13_actualFourierTerm σ j J y hy
+        tp13_identity_class x) +
+    ((∑' n : ℕ,
+      tp13_periodizedCoefficient n j J y E) -
+     (∑' n : ℕ,
+      tp13_periodizedCoefficient n j J y F)) := by
+  simp only [
+    tp13_twoEnergy_nested_periodized_fourier
+      σ j J E F he y hy hi,
+    tp13_twoEnergy_nested_periodized_identification
+      j J y E F hy,
+    tp13_twoEnergy_periodizedCoefficient_tsum_sub
+      j J y E F hy]
+
+
+/-! ## Step 3.6 — Concrete spectral Fourier identity -/
+
+
+def tp13_twoEnergySpectralDensity
+    (j J : ℤ)
+    (E F lam : ℝ) : ℂ :=
+  tp13_fullSpectralDensity j J E lam -
+  tp13_fullSpectralDensity j J F lam
+
+
+theorem tp13_twoEnergy_periodized_D9
+    (j J : ℤ)
+    (y E F : ℝ)
+    (hy : 0 < y) :
+    ((∑' n : ℕ,
+      tp13_periodizedCoefficient n j J y E) -
+     (∑' n : ℕ,
+      tp13_periodizedCoefficient n j J y F)) =
+    (Real.sqrt y : ℂ) *
+      (∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J E lam) -
+    (Real.sqrt y : ℂ) *
+      (∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J F lam) := by
+  rw [tp13_full_periodized_D9 j J y E hy,
+      tp13_full_periodized_D9 j J y F hy]
+
+
+-- Consolidated spectral rewrite sequence.
+
+set_option maxHeartbeats 2000000 in
+theorem tp13_actual_twoEnergy_spectral_fourier
+    (σ : CompactIntegral)
+    (j J : ℤ)
+    (E F : ℝ)
+    (he : ∀ t : ℝ,
+      σ.eval (expDifference t) =
+        expDifference t E - expDifference t F)
+    (y : ℝ)
+    (hy : 0 < y)
+    (hi : ∀ i,
+      IntegrableOn
+        (tp13_actualFourierTerm σ j J y hy i)
+        (Ico 0 1)) :
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' i,
+        tp13_actualFourierTerm σ j J y hy i x) =
+    (∫ x in Ico (0 : ℝ) 1,
+      tp13_actualFourierTerm σ j J y hy
+        tp13_identity_class x) +
+    ((Real.sqrt y : ℂ) *
+      (∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J E lam) -
+     (Real.sqrt y : ℂ) *
+      (∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J F lam)) := by
+  simp only [
+    tp13_actual_twoEnergy_periodizedCoefficient
+      σ j J E F he y hy hi,
+    tp13_twoEnergy_periodized_D9
+      j J y E F hy]
+
+
+-- Concrete positive and negative Dirac measures.
+
+theorem tp13_twoEnergy_positive_support
+    (E F : ℝ) :
+    ∀ᵐ z ∂Measure.dirac E,
+      |z| ≤ max |E| |F| := by
+  simp [le_max_left]
+
+
+theorem tp13_twoEnergy_negative_support
+    (E F : ℝ) :
+    ∀ᵐ z ∂Measure.dirac F,
+      |z| ≤ max |E| |F| := by
+  simp [le_max_right]
+
+
+-- Explicit continuity and measurability alternatives
+-- for the pinned Mathlib Dirac integrability interface.
+
+theorem tp13_twoEnergy_dirac_integrable
+    (E F : ℝ)
+    (f : ℝ → ℝ)
+    (hf : Continuous f) :
+    Integrable f (Measure.dirac E) ∧
+    Integrable f (Measure.dirac F) := by
+  constructor
+  · first
+    | exact integrable_dirac
+    | exact integrable_dirac hf.aestronglyMeasurable
+    | exact integrable_dirac hf.measurable
+  · first
+    | exact integrable_dirac
+    | exact integrable_dirac hf.aestronglyMeasurable
+    | exact integrable_dirac hf.measurable
+
+
+-- Actual compact signed measure δ_E − δ_F.
+
+def tp13_twoEnergyCompactIntegral
+    (E F : ℝ) : CompactIntegral :=
+  fromMeasures
+    (Measure.dirac E)
+    (Measure.dirac F)
+    (max |E| |F|)
+    (le_trans (abs_nonneg E) (le_max_left _ _))
+    (tp13_twoEnergy_positive_support E F)
+    (tp13_twoEnergy_negative_support E F)
+    (tp13_twoEnergy_dirac_integrable E F)
+
+
+-- Explicit signed Dirac evaluation.
+
+theorem tp13_twoEnergyCompactIntegral_eval
+    (E F : ℝ)
+    (f : ℝ → ℝ)
+    (hf : Continuous f) :
+    (tp13_twoEnergyCompactIntegral E F).eval f =
+      f E - f F := by
+  change
+    signedEval
+      (Measure.dirac E)
+      (Measure.dirac F) f =
+    f E - f F
+  unfold signedEval
+  first
+  | solve
+    | simp only [integral_dirac]
+  | solve
+    | rw [integral_dirac _ hf.measurable,
+          integral_dirac _ hf.measurable]
+  | solve
+    | rw [integral_dirac _ hf.aestronglyMeasurable,
+          integral_dirac _ hf.aestronglyMeasurable]
+
+
+-- Exact zero-mass balancing.
+
+theorem tp13_twoEnergyCompactIntegral_balanced
+    (E F : ℝ) :
+    Wariorge.BalancedPoincare.Balanced
+      (tp13_twoEnergyCompactIntegral E F) := by
+  unfold Wariorge.BalancedPoincare.Balanced
+  simp only [
+    tp13_twoEnergyCompactIntegral_eval
+      E F (fun _ : ℝ => 1) continuous_const,
+    sub_self]
+
+
+-- Discharge the inherited exponential-test
+-- identification hypothesis he.
+
+theorem tp13_twoEnergyCompactIntegral_expDifference
+    (E F t : ℝ) :
+    (tp13_twoEnergyCompactIntegral E F).eval
+      (expDifference t) =
+    expDifference t E -
+    expDifference t F := by
+  apply tp13_twoEnergyCompactIntegral_eval
+  unfold expDifference expReading
+  fun_prop
+
+
+-- Discharge the inherited integrability hypothesis hi.
+
+theorem tp13_twoEnergyCompactIntegral_fourier_integrable
+    (E F : ℝ)
+    (j J : ℤ)
+    (y : ℝ)
+    (hy : 0 < y)
+    (i : tp11_primitiveClass) :
+    IntegrableOn
+      (tp13_actualFourierTerm
+        (tp13_twoEnergyCompactIntegral E F)
+        j J y hy i)
+      (Ico 0 1) := by
+  unfold tp13_twoEnergyCompactIntegral
+  exact tp13_signed_fourierTerm_integrable
+    (Measure.dirac E)
+    (Measure.dirac F)
+    (max |E| |F|)
+    (le_trans (abs_nonneg E) (le_max_left _ _))
+    (tp13_twoEnergy_positive_support E F)
+    (tp13_twoEnergy_negative_support E F)
+    (tp13_twoEnergy_dirac_integrable E F)
+    j J y hy i
+
+
+theorem tp13_twoEnergyCompactIntegral_coeff_norm_summable
+    (E F : ℝ)
+    (j J : ℤ)
+    (y : ℝ)
+    (hy : 0 < y) :
+    Summable
+      (fun i : tp11_primitiveClass =>
+        ‖∫ x in Ico (0 : ℝ) 1,
+          tp13_actualFourierTerm
+            (tp13_twoEnergyCompactIntegral E F)
+            j J y hy i x‖) := by
+  exact tp13_fourier_coeff_norm_summable
+    (tp13_twoEnergyCompactIntegral E F)
+    j J y hy
+    (tp13_twoEnergyCompactIntegral_fourier_integrable
+      E F j J y hy)
+
+
+theorem tp13_twoEnergyCompactIntegral_integral_norm_summable
+    (E F : ℝ)
+    (j J : ℤ)
+    (y : ℝ)
+    (hy : 0 < y) :
+    Summable
+      (fun i : tp11_primitiveClass =>
+        ∫ x in Ico (0 : ℝ) 1,
+          ‖tp13_actualFourierTerm
+            (tp13_twoEnergyCompactIntegral E F)
+            j J y hy i x‖) := by
+  exact tp13_fourier_integral_norm_summable
+    (tp13_twoEnergyCompactIntegral E F)
+    j J y hy
+    (tp13_twoEnergyCompactIntegral_fourier_integrable
+      E F j J y hy)
+
+
+-- Concrete spectral Fourier identity.
+-- The identity coset remains separate.
+-- Both inherited hypotheses are discharged.
+
+set_option maxHeartbeats 2000000 in
+theorem tp13_concrete_twoEnergy_spectral_fourier
+    (j J : ℤ)
+    (E F : ℝ)
+    (y : ℝ)
+    (hy : 0 < y) :
+    let σ := tp13_twoEnergyCompactIntegral E F
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' i,
+        tp13_actualFourierTerm σ j J y hy i x) =
+    (∫ x in Ico (0 : ℝ) 1,
+      tp13_actualFourierTerm σ j J y hy
+        tp13_identity_class x) +
+    ((Real.sqrt y : ℂ) *
+      (∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J E lam) -
+     (Real.sqrt y : ℂ) *
+      (∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J F lam)) := by
+  dsimp only
+  exact tp13_actual_twoEnergy_spectral_fourier
+    (tp13_twoEnergyCompactIntegral E F)
+    j J E F
+    (tp13_twoEnergyCompactIntegral_expDifference E F)
+    y hy
+    (tp13_twoEnergyCompactIntegral_fourier_integrable
+      E F j J y hy)
+
+
+theorem tp13_concrete_twoEnergy_nonidentity_spectral
+    (j J : ℤ)
+    (E F : ℝ)
+    (y : ℝ)
+    (hy : 0 < y) :
+    let σ := tp13_twoEnergyCompactIntegral E F
+    (∫ x in Ico (0 : ℝ) 1,
+      ∑' i,
+        tp13_actualFourierTerm σ j J y hy i x) -
+    (∫ x in Ico (0 : ℝ) 1,
+      tp13_actualFourierTerm σ j J y hy
+        tp13_identity_class x) =
+    (Real.sqrt y : ℂ) *
+      ((∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J E lam) -
+       (∫ lam in Ioi |(J : ℝ)|,
+        Complex.exp
+          (-(2 * (Real.pi : ℂ)) *
+            (y : ℂ) * (lam : ℂ)) *
+          tp13_fullSpectralDensity j J F lam)) := by
+  dsimp only
+  rw [tp13_concrete_twoEnergy_spectral_fourier
+    j J E F y hy]
+  ring
+
+
+/-! ## Terminal Step 3 certificate
+
+The concrete signed measure is balanced.
+
+The actual modular Fourier summands satisfy
+absolute integrated-norm summability.
+
+The nonidentity spectral Fourier contribution
+has the exact signed Appendix D representation.
+
+No auxiliary exponential-test identification
+or Fourier integrability hypothesis remains.
+-/
+
+
+set_option maxHeartbeats 2000000 in
+theorem tp13_step3_twoEnergy_certificate
+    (j J : ℤ)
+    (E F : ℝ)
+    (y : ℝ)
+    (hy : 0 < y) :
+    let σ := tp13_twoEnergyCompactIntegral E F
+    Wariorge.BalancedPoincare.Balanced σ ∧
+    Summable
+      (fun i : tp11_primitiveClass =>
+        ∫ x in Ico (0 : ℝ) 1,
+          ‖tp13_actualFourierTerm
+            σ j J y hy i x‖) ∧
+    ((∫ x in Ico (0 : ℝ) 1,
+      ∑' i,
+        tp13_actualFourierTerm σ j J y hy i x) -
+     (∫ x in Ico (0 : ℝ) 1,
+      tp13_actualFourierTerm σ j J y hy
+        tp13_identity_class x) =
+     (Real.sqrt y : ℂ) *
+       ((∫ lam in Ioi |(J : ℝ)|,
+         Complex.exp
+           (-(2 * (Real.pi : ℂ)) *
+             (y : ℂ) * (lam : ℂ)) *
+           tp13_fullSpectralDensity j J E lam) -
+        (∫ lam in Ioi |(J : ℝ)|,
+         Complex.exp
+           (-(2 * (Real.pi : ℂ)) *
+             (y : ℂ) * (lam : ℂ)) *
+           tp13_fullSpectralDensity j J F lam))) := by
+  dsimp only
+  exact
+    ⟨tp13_twoEnergyCompactIntegral_balanced E F,
+     tp13_twoEnergyCompactIntegral_integral_norm_summable
+       E F j J y hy,
+     tp13_concrete_twoEnergy_nonidentity_spectral
+       j J E F y hy⟩
+
+
+end
+
 end WP14.Terminal

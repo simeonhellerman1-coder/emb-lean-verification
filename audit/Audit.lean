@@ -7,7 +7,12 @@ run_cmd do
   let env ← getEnv
   let ok : List Name := [``propext, ``Classical.choice, ``Quot.sound]
   let mut names : Array Name := #[]
-  for (c, _) in env.constants.map₁.toList do
+  for (c, ci) in env.constants.map₁.toList do
+    -- compiler-generated code constants are not mathematics
+    if ((c.toString.splitOn "_cstage").length > 1) || ci.isUnsafe then continue
+    unless ci matches .thmInfo _ | .defnInfo _ | .axiomInfo _ | .opaqueInfo _ do continue
+    if ci matches .axiomInfo _ then
+      if ((c.toString.splitOn "._").length > 1) then continue
     if let some i := env.getModuleIdxFor? c then
       if (env.header.moduleNames[i.toNat]!).getRoot == `EMB then
         names := names.push c

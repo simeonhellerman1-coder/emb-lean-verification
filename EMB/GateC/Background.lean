@@ -1,7 +1,7 @@
 import Mathlib
 import EMB.GateC.Seed
 
-/-! Gate C: filler and background, from R71. -/
+/-! Gate C: filler and background, from R73. -/
 
 open MeasureTheory Set
 open scoped ENNReal
@@ -2694,5 +2694,96 @@ theorem tp12b_step5_assembly (a : ℝ) (K : ℕ) (seed : List TP12BPhysicalPrima
   · exact (tp12b_thresholdMultiplicity_exact K).2
   · intro J v; exact tp12b_physicalBackground_no_atom K _ rho J v
   · intro J y; exact tp12b_backgroundDiscrete_thermal K _ J y
+end
+end WP14.Terminal
+
+namespace WP14.Terminal
+noncomputable section
+open MeasureTheory Set
+
+theorem tp12b_actualImage_absolute (z E : ℝ) (j J : ℤ)
+    (hp : 0 ≤ E+(J : ℝ)) (hn : 0 ≤ E-(J : ℝ)) :
+    Summable (fun n : ℕ => |2*tp12b_kloosterman J j (n+0+1)/((n : ℝ)+0+1) *
+      tp12b_physicalBalanced z (j : ℝ) E (J : ℝ) ((n : ℝ)+0+1)|) := by
+  let C := |z+(j : ℝ)| + |z-(j : ℝ)|
+  have h1 : |z+(j : ℝ)| ≤ C := by dsimp [C]; linarith [abs_nonneg (z-(j : ℝ))]
+  have h2 : |z-(j : ℝ)| ≤ C := by dsimp [C]; linarith [abs_nonneg (z+(j : ℝ))]
+  have h0 : 0 ≤ C := by dsimp [C]; positivity
+  simpa only [Nat.cast_zero] using (tp12b_concrete_tail_bound z E C C j J 0 hp hn h1 h2 h0
+    (le_trans (neg_le_abs _) h1) (le_trans (neg_le_abs _) h2)).1
+
+def tp12b_actualSeedRho (atoms : List TP12BDiscreteAtom) (J : ℤ) (E : ℝ) : ℝ :=
+  (atoms.map (fun p => (p.coefficient : ℝ) *
+    (tp12b_allImages p.energy E p.J J - tp12b_balancingImage E p.J J))).sum
+
+def tp12b_actualOrdinarySeed (atoms : List TP12BDiscreteAtom) (J : ℤ) (v : ℝ) : ℝ :=
+  tp12b_ordinarySeedDensity atoms (tp12b_actualSeedRho atoms) J v
+
+def tp12b_actualBackground (a : ℝ) (K : ℕ) (seed : List TP12BPhysicalPrimary)
+    (J : ℤ) (v : ℝ) : ℝ :=
+  tp12b_physicalBackgroundDensity K (tp12b_prescribedDiscreteAtoms a seed)
+    (tp12b_actualSeedRho (tp12b_prescribedDiscreteAtoms a seed)) J v
+
+theorem tp12b_actualSeedRho_cons (p : TP12BDiscreteAtom) (ps : List TP12BDiscreteAtom)
+    (J : ℤ) (E : ℝ) :
+    tp12b_actualSeedRho (p :: ps) J E =
+      (p.coefficient : ℝ) * (tp12b_allImages p.energy E p.J J -
+        tp12b_balancingImage E p.J J) + tp12b_actualSeedRho ps J E := by
+  simp [tp12b_actualSeedRho]
+
+theorem tp12b_actualBackground_formula (a : ℝ) (K : ℕ)
+    (seed : List TP12BPhysicalPrimary) (J : ℤ) (v : ℝ) :
+    tp12b_actualBackground a K seed J v =
+      tp12b_actualOrdinarySeed (tp12b_prescribedDiscreteAtoms a seed) J v +
+        (K : ℝ) * tp12b_fillerContinuousDensity J v := by rfl
+
+end
+end WP14.Terminal
+
+namespace WP14.Terminal
+noncomputable section
+open MeasureTheory Set
+
+theorem tp12b_thermalKernel_integrable (J : ℤ) (y : ℝ) (hy : 0 < y) :
+    Integrable (fun v => tp12b_thermalKernel J y v) (volume.restrict (Ioi (0 : ℝ))) := by
+  have h : 0 < 2 * Real.pi * y := by positivity
+  have he : (fun v => tp12b_thermalKernel J y v) =
+      fun v => Real.exp (-2 * Real.pi * y * |(J : ℝ)|) *
+        Real.exp (-(2 * Real.pi * y) * v^2) := by
+    funext v
+    unfold tp12b_thermalKernel tp12b_completionEnergy
+    rw [← Real.exp_add]
+    congr 1
+    ring
+  rw [he]
+  exact ((integrable_exp_neg_mul_sq h).const_mul _).restrict
+
+theorem tp12b_nonzeroLatticeThermal_integrable (J : ℤ) (hJ : J ≠ 0)
+    (y : ℝ) (hy : 0 < y) :
+    Integrable (fun v => tp12b_fullLatticeContinuousDensity J v *
+      tp12b_thermalKernel J y v) (volume.restrict (Ioi (0 : ℝ))) := by
+  classical
+  have he : (fun v => tp12b_fullLatticeContinuousDensity J v *
+      tp12b_thermalKernel J y v) =
+      fun v => ∑ p ∈ tp12b_completeSpinSector J,
+        tp12b_physicalRadiusVectorDensity p.1 p.2 v *
+          Real.exp (-2 * Real.pi * y * (|(J : ℝ)| + v^2)) := by
+    funext v
+    simp only [tp12b_fullLatticeContinuousDensity, if_neg hJ,
+      tp12b_completeSpinDensity, tp12b_finiteRadiusDensity,
+      tp12b_thermalKernel, tp12b_completionEnergy, Finset.sum_mul]
+  rw [he]
+  exact integrable_finset_sum _ (fun p hp =>
+    tp12b_physicalVectorThermal_integrable p.1 p.2
+      (tp12b_completeSpinSector_admissible J hJ p hp).1
+      (tp12b_completeSpinSector_admissible J hJ p hp).2 y hy J)
+
+theorem tp12b_nonzeroFillerThermal_integrable (J : ℤ) (hJ : J ≠ 0)
+    (y : ℝ) (hy : 0 < y) :
+    Integrable (fun v => tp12b_fillerContinuousDensity J v *
+      tp12b_thermalKernel J y v) (volume.restrict (Ioi (0 : ℝ))) := by
+  simpa only [tp12b_fillerContinuousDensity, if_neg hJ, add_zero] using
+    tp12b_nonzeroLatticeThermal_integrable J hJ y hy
+
 end
 end WP14.Terminal

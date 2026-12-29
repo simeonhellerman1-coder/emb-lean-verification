@@ -26,6 +26,7 @@ theorem emb_units_sum {M : Type*} [AddCommMonoid M] (m : ℕ) [NeZero m]
   · intro d hd
     rw [Finset.mem_filter, Finset.mem_range] at hd
     refine ⟨ZMod.unitOfCoprime d hd.2, Finset.mem_univ _, ?_⟩
+    dsimp only
     rw [ZMod.coe_unitOfCoprime]
     exact ZMod.val_cast_of_lt hd.1
   · intro k _
@@ -112,7 +113,9 @@ theorem emb_residueSum_eq (J j : ℤ) (m : ℕ) (hm : m ≠ 0) :
     field_simp
     ring
   · intro a _ b _ hab
-    exact_mod_cast congrArg Prod.snd hab
+    have h := congrArg Prod.snd hab
+    dsimp only at h
+    exact_mod_cast h
 
 theorem emb_cos_of_sq (x y : ℂ) (h : x^2 = y^2) : Complex.cos x = Complex.cos y := by
   rcases sq_eq_sq_iff_eq_or_eq_neg.1 h with h | h
@@ -245,8 +248,10 @@ theorem emb_imageRay_eq_kernel (J j : ℤ) (v w : ℝ) :
     have h2 : v^2 = 0 := by nlinarith [abs_nonneg (J : ℝ), sq_nonneg v]
     rw [h1, h2]
     simp
-  · field_simp
-    ring
+  · have h : ∀ A s E : ℝ, 2 * E / s * (A / E) = 2 * A / s * (E / E) := by
+      intro A s E
+      ring
+    rw [h, div_self hE, mul_one]
 
 end
 end WP14.Terminal

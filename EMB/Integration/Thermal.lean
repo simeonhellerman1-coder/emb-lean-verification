@@ -66,13 +66,14 @@ theorem EmbGrowth.sum (I : Finset ℕ) (f : ℕ → ℤ → ℝ → ℝ)
 theorem emb_le_exp (x : ℝ) : x ≤ Real.exp x := by
   linarith [Real.add_one_le_exp x]
 
-/-- Division by the ray Jacobian preserves the growth bound. -/
-theorem emb_ray_growth (N : ℤ → ℝ → ℝ) (D d : ℝ) (hD : 0 ≤ D) (hd : 0 ≤ d)
+/-- Division by the ray Jacobian preserves the growth bound, with constants. -/
+theorem emb_ray_bound (N : ℤ → ℝ → ℝ) (D d : ℝ) (hD : 0 ≤ D) (hd : 0 ≤ d)
     (h : ∀ (J : ℤ) (u : ℝ), 0 ≤ u → |N J u| ≤
       D * (|(J : ℝ)| + u^2) * Real.exp (d * Real.sqrt (|(J : ℝ)| + u^2))) :
-    EmbGrowth (fun J u => 2 * N J u / Real.sqrt (2*|(J : ℝ)| + u^2)) := by
-  refine ⟨2*D, d + 1, by positivity, by positivity, fun J u hu => ?_⟩
-  dsimp only
+    ∀ (J : ℤ) (u : ℝ), 0 ≤ u →
+      |2 * N J u / Real.sqrt (2*|(J : ℝ)| + u^2)| ≤
+        2*D * Real.exp ((d + 1) * Real.sqrt (|(J : ℝ)| + u^2)) := by
+  intro J u hu
   have hE : 0 ≤ |(J : ℝ)| + u^2 := by positivity
   have hx := Real.sqrt_nonneg (|(J : ℝ)| + u^2)
   have hxx := Real.mul_self_sqrt hE
@@ -97,21 +98,31 @@ theorem emb_ray_growth (N : ℤ → ℝ → ℝ) (D d : ℝ) (hD : 0 ≤ D) (hd 
           (Real.exp x * Real.sqrt (2*|(J : ℝ)| + u^2))) := by linarith
       _ = _ := by ring
 
+theorem emb_ray_growth (N : ℤ → ℝ → ℝ) (D d : ℝ) (hD : 0 ≤ D) (hd : 0 ≤ d)
+    (h : ∀ (J : ℤ) (u : ℝ), 0 ≤ u → |N J u| ≤
+      D * (|(J : ℝ)| + u^2) * Real.exp (d * Real.sqrt (|(J : ℝ)| + u^2))) :
+    EmbGrowth (fun J u => 2 * N J u / Real.sqrt (2*|(J : ℝ)| + u^2)) :=
+  ⟨2*D, d + 1, by positivity, by positivity, emb_ray_bound N D d hD hd h⟩
+
 theorem emb_sqrt_two_bound (E t : ℝ) (hE : 0 ≤ E) (ht : t ≤ E) :
     Real.sqrt (E + t) ≤ 2 * Real.sqrt E := by
   apply Real.sqrt_le_iff.mpr
   refine ⟨by positivity, ?_⟩
   nlinarith [Real.sq_sqrt hE]
 
-theorem embImageRay_growth (z : ℝ) (j : ℤ) :
-    EmbGrowth (fun J u => embImageRay z j J u) := by
-  let C := |z| + |(j : ℝ)|
+/-- The growth constants of an image density depend only on a bound for `|z|`. -/
+theorem embImageRay_growth_uniform (Z : ℝ) (hZ : 0 ≤ Z) (j : ℤ) :
+    ∃ A c : ℝ, 0 ≤ A ∧ 0 ≤ c ∧ ∀ z : ℝ, |z| ≤ Z → ∀ (J : ℤ) (u : ℝ), 0 ≤ u →
+      |embImageRay z j J u| ≤ A * Real.exp (c * Real.sqrt (|(J : ℝ)| + u^2)) := by
+  let C := Z + |(j : ℝ)|
   have hc : 0 ≤ C := by dsimp [C]; positivity
-  have hc1 : |z+(j : ℝ)| ≤ C := abs_add_le _ _
-  have hc2 : |z-(j : ℝ)| ≤ C := abs_sub _ _
   let Q := ∑' n : ℕ, 1 / ((n : ℝ)+1)^2
   have hQ : 0 ≤ Q := by dsimp [Q]; positivity
-  refine emb_ray_growth
+  refine ⟨2*(8*Real.pi^2*C*Q), 2*Real.pi*Real.sqrt C*4 + 1, by positivity,
+    by positivity, fun z hz => ?_⟩
+  have hc1 : |z+(j : ℝ)| ≤ C := (abs_add_le _ _).trans (by dsimp [C]; linarith)
+  have hc2 : |z-(j : ℝ)| ≤ C := (abs_sub _ _).trans (by dsimp [C]; linarith)
+  refine emb_ray_bound
     (fun J u => tp12b_allImages z (|(J : ℝ)| + u^2) j J)
     (8*Real.pi^2*C*Q) (2*Real.pi*Real.sqrt C*4) (by positivity) (by positivity) ?_
   intro J u hu
@@ -143,6 +154,11 @@ theorem embImageRay_growth (z : ℝ) (j : ℤ) :
   refine hbound.trans (h5.trans (le_of_eq ?_))
   dsimp [Q]
   ring
+
+theorem embImageRay_growth (z : ℝ) (j : ℤ) :
+    EmbGrowth (fun J u => embImageRay z j J u) := by
+  obtain ⟨A, c, hA, hc, h⟩ := embImageRay_growth_uniform |z| (abs_nonneg z) j
+  exact ⟨A, c, hA, hc, h z le_rfl⟩
 
 theorem embBalanceRay_growth (j : ℤ) :
     EmbGrowth (fun J u => embBalanceRay j J u) := by

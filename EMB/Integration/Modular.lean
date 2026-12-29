@@ -43,7 +43,7 @@ theorem emb_modular_of_generators (F : EmbTau → ℂ)
       rw [h]
       exact hT _
   have hg : g ∈ H := hle (by
-    rw [Matrix.SpecialLinearGroup.SL2Z_generators]
+    rw [_root_.SpecialLinearGroup.SL2Z_generators]
     exact Subgroup.mem_top g)
   exact hg z
 

@@ -1076,24 +1076,27 @@ theorem tp12c_vacBalance_normalized_bound (J : ℤ) (u : ℝ) :
   have hE : 0 ≤ E := by dsimp [E]; positivity
   have hp : 0 ≤ E+(J : ℝ) := by dsimp [E]; linarith [neg_abs_le (J : ℝ),sq_nonneg u]
   have hm : 0 ≤ E-(J : ℝ) := by dsimp [E]; linarith [le_abs_self (J : ℝ),sq_nonneg u]
-  have h1 : |tp12b_balancingImage E 1 J| ≤ tp12c_vacBalanceConstant*E/2 := by
+  have h1 : 2*|tp12b_balancingImage E 1 J| ≤ tp12c_vacBalanceConstant*E := by
     have h := tp12b_balancing_integrated_physical E 1 J hp hm
     change |tp12b_balancingImage E 1 J| ≤ _ at h
     norm_num at h
+    refine (mul_le_mul_of_nonneg_left h (by norm_num)).trans_eq ?_
     unfold tp12c_vacBalanceConstant
-    convert h using 1 <;> ring
-  have h0 : |tp12b_balancingImage E 0 J| ≤ tp12c_vacBalanceConstant*E/3 := by
+    ring
+  have h0 : 3*|tp12b_balancingImage E 0 J| ≤ tp12c_vacBalanceConstant*E := by
     have h := tp12b_balancing_integrated_physical E 0 J hp hm
     change |tp12b_balancingImage E 0 J| ≤ _ at h
     norm_num at h
+    refine (mul_le_mul_of_nonneg_left h (by norm_num)).trans_eq ?_
     unfold tp12c_vacBalanceConstant
-    convert h using 1 <;> ring
-  have h2 : |tp12b_balancingImage E (-1) J| ≤ tp12c_vacBalanceConstant*E/2 := by
+    ring
+  have h2 : 2*|tp12b_balancingImage E (-1) J| ≤ tp12c_vacBalanceConstant*E := by
     have h := tp12b_balancing_integrated_physical E (-1) J hp hm
     change |tp12b_balancingImage E (-1) J| ≤ _ at h
     norm_num at h
+    refine (mul_le_mul_of_nonneg_left h (by norm_num)).trans_eq ?_
     unfold tp12c_vacBalanceConstant
-    convert h using 1 <;> ring
+    ring
   change |2*(tp12b_balancingImage E 1 J+tp12b_balancingImage E (-1) J-
     2*tp12b_balancingImage E 0 J)/X| ≤ _
   have hx : Real.sqrt E ≤ X := Real.sqrt_le_sqrt (by dsimp [E]; linarith [abs_nonneg (J : ℝ)])
@@ -1119,7 +1122,7 @@ theorem tp12c_vacBalance_normalized_bound (J : ℤ) (u : ℝ) :
     have hsq := Real.sq_sqrt hE
     change _ ≤ 4*tp12c_vacBalanceConstant*Real.sqrt E*X
     calc
-      _ ≤ 4*tp12c_vacBalanceConstant*E := by linarith
+      _ ≤ 4*tp12c_vacBalanceConstant*E := by linarith only [hb,h0,h1,h2,hcE]
       _ ≤ _ := by nlinarith only [hh, congrArg (fun x : ℝ => 4*tp12c_vacBalanceConstant*x) hsq]
 
 theorem tp12c_correctedSeed_compact_lower {ι : Type*} (I : Finset ι)

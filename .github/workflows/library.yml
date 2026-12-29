@@ -1,7 +1,7 @@
 name: EMB library
 on:
   push:
-    branches: ['claude/**']
+    branches: ['claude/**', 'tp12/emb02-r19-corrected']
   workflow_dispatch:
 permissions:
   contents: read

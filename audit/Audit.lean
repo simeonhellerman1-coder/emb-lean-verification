@@ -21,7 +21,7 @@ run_cmd do
   logInfo m!"AXIOMS {st.axioms} across {names.size} EMB constants"
   let txt ← IO.FS.readFile "audit/targets.txt"
   let targets := (txt.splitOn "\n").filter (· ≠ "")
-  let mut missing := 0
+  let mut missing : Nat := 0
   for t in targets do
     unless env.contains t.toName do
       missing := missing + 1

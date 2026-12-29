@@ -4,13 +4,9 @@ import EMB.Integration.Existence
 /-! Thermal convergence for the actual background, and the resulting spectrum
 with its reduced partition function.
 
-Bookkeeping of the threshold scalars. `tp12c_correctedSeed` balances the seed
-primaries and the two spin `±1` vacuum terms, but not the spin 0 vacuum terms,
-whose total mass is 2. Relative to the seed density of the paper it therefore
-contains twice the balancing density together with its modular images, whose
-reduced partition function is an invariant plus `2 √y`. This is the reading of
-two scalars at threshold. Hence `K + 2` units of filler go with `K` threshold
-scalars, and that is the pairing used below. -/
+`tp12c_correctedSeed` is the seed density of the paper, eq. (balanceddensity):
+every seed primary and all four vacuum terms are balanced. `K` units of filler
+go with `K` threshold scalars, as in the paper. -/
 
 namespace WP14.Terminal
 noncomputable section
@@ -175,7 +171,7 @@ theorem embBalanceRay_growth (j : ℤ) :
     _ = _ := by dsimp [Q]; ring
 
 theorem emb_signedSpinMass_abs (I : Finset ℕ) (n : ℕ → ℝ) (j : ℕ → ℤ) (J : ℤ) :
-    |tp12c_signedSpinMass I n j J| ≤ (∑ i ∈ I, |n i|) + 2 := by
+    |tp12c_signedSpinMass I n j J| ≤ (∑ i ∈ I, |n i|) + 4 := by
   have h0 : |∑ i ∈ I, if j i = J then n i else 0| ≤ ∑ i ∈ I, |n i| := by
     refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i _ => ?_)
     split_ifs
@@ -183,18 +179,19 @@ theorem emb_signedSpinMass_abs (I : Finset ℕ) (n : ℕ → ℝ) (j : ℕ → �
     · simp
   have h1 : |(if J = 1 then (1:ℝ) else 0)| ≤ 1 := by split_ifs <;> simp
   have h2 : |(if J = -1 then (1:ℝ) else 0)| ≤ 1 := by split_ifs <;> simp
+  have h3 : |(if J = 0 then (2:ℝ) else 0)| ≤ 2 := by split_ifs <;> simp
   rw [abs_le] at *
   unfold tp12c_signedSpinMass
-  constructor <;> linarith [h0.1, h0.2, h1.1, h1.2, h2.1, h2.2]
+  constructor <;> linarith [h0.1, h0.2, h1.1, h1.2, h2.1, h2.2, h3.1, h3.2]
 
 theorem emb_correctedSeed_growth (I : Finset ℕ) (n z : ℕ → ℝ) (j : ℕ → ℤ) (a : ℝ) :
     EmbGrowth (tp12c_correctedSeed I n z j a) := by
   have hd : EmbGrowth (fun J u =>
       (-tp12c_signedSpinMass I n j J) * tp12c_directBalance u) := by
-    have hs : 0 ≤ (∑ i ∈ I, |n i|) + 2 := by
+    have hs : 0 ≤ (∑ i ∈ I, |n i|) + 4 := by
       have := Finset.sum_nonneg (fun i (_ : i ∈ I) => abs_nonneg (n i))
       linarith
-    refine ⟨((∑ i ∈ I, |n i|) + 2) * 6, 0, by positivity, le_rfl, fun J u _ => ?_⟩
+    refine ⟨((∑ i ∈ I, |n i|) + 4) * 6, 0, by positivity, le_rfl, fun J u _ => ?_⟩
     rw [zero_mul, Real.exp_zero, mul_one, abs_mul, abs_neg]
     apply mul_le_mul (emb_signedSpinMass_abs I n j J) _ (abs_nonneg _) hs
     rw [abs_of_nonneg (tp12c_directBalance_bound u).1]
@@ -203,11 +200,12 @@ theorem emb_correctedSeed_growth (I : Finset ℕ) (n z : ℕ → ℝ) (j : ℕ �
     (fun i J u => n i * (embImageRay (z i) (j i) J u + (-1) * embBalanceRay (j i) J u))
     (fun i => ((embImageRay_growth (z i) (j i)).add
       ((embBalanceRay_growth (j i)).const_mul (-1))).const_mul (n i))
-  have h := ((((((((embImageRay_growth (-a) 0).add
+  have h := (((((((((embImageRay_growth (-a) 0).add
     ((embImageRay_growth (1-a) 1).const_mul (-1))).add
     ((embImageRay_growth (1-a) (-1)).const_mul (-1))).add
     (embImageRay_growth (2-a) 0)).add hsum).add
-    (embBalanceRay_growth 1)).add (embBalanceRay_growth (-1))).add hd)
+    (embBalanceRay_growth 1)).add (embBalanceRay_growth (-1))).add
+    ((embBalanceRay_growth 0).const_mul (-2))).add hd)
   obtain ⟨A, c, hA, hc, hb⟩ := h
   refine ⟨A, c, hA, hc, fun J u hu => ?_⟩
   rw [emb_correctedSeed_expand]
@@ -363,16 +361,16 @@ theorem emb_spectrum_exists (I : Finset ℕ)
     (hl : ∃ i ∈ I, 1 ≤ n i ∧ z i + (j i : ℝ) < -a/4)
     (hh : ∃ i ∈ I, 1 ≤ n i ∧ z i - (j i : ℝ) < -a/4) :
     ∃ N : ℕ, ∀ K : ℕ, N ≤ K → ∃ P : NormalizedInputs ℤ,
-      P.p0 = embBackground I n z j a (K + 2) ∧ P.W = tp12e_W ∧
+      P.p0 = embBackground I n z j a K ∧ P.W = tp12e_W ∧
       EmbSpectrum P embKernels
         (tp12e_combinedDiscrete (tp12c_physicalSeedDiscrete I a z n j) K)
         tp11_translation := by
   obtain ⟨N, hN⟩ := tp12c_gateD_manuscript_certificate I z n j a ha hn hp hm hl hh
   refine ⟨N, fun K hK => ?_⟩
-  obtain ⟨hpos, hrec, hsum, hbudget, -⟩ := hN (K + 2) (by omega)
-  let P := embInputs I n z j a (K + 2) hpos hrec hsum
+  obtain ⟨hpos, hrec, hsum, hbudget, -⟩ := hN K hK
+  let P := embInputs I n z j a K hpos hrec hsum
   have hg : EmbGrowth (fun J u => P.p0 J u + P.W J u) :=
-    embUpper_growth I n z j a (K + 2)
+    embUpper_growth I n z j a K
   have hmeas : ∀ J, Measurable (fun u => P.p0 J u + P.W J u) :=
     fun J => (P.p0meas J).add (P.Wmeas J)
   have h := proposition_2_1_final_without_granted_schauder P embKernels

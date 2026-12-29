@@ -260,25 +260,17 @@ theorem emb_seed_row (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j : ℕ →
     by_cases h : J = 0 <;> simp [h]
   rw [f0, f1, f2, f3, f4]
 
-theorem embImageRay_zero (J : ℤ) (v : ℝ) : embImageRay 0 0 J v = 0 := by
-  have h : tp12b_allImages 0 (|(J : ℝ)| + v^2) 0 J = 0 := by
-    unfold tp12b_allImages
-    simp [tp12b_physicalBalanced, tp12b_physicalChiral, tp12b_chiralFactor]
-  unfold embImageRay
-  rw [h]
-  simp
-
 /-! ### The background, channel by channel -/
 
 theorem emb_background_channel (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j : ℕ → ℤ) (K : ℕ)
     (e : Bool) (t : EmbTau) (J : ℤ) :
     tp11_fixed_signed_row
         (tp12e_combinedDiscrete (tp12c_physicalSeedDiscrete I a z n j) K) e t J +
-      (∫ u, embBackground I n z j a (K+2) J u * tp12_partition_probe e t J u ∂μh) =
+      (∫ u, embBackground I n z j a K J u * tp12_partition_probe e t J u ∂μh) =
     (∑ i ∈ I, n i * embChannel (z i) (j i) e t J) + embChannel (-a) 0 e t J +
       (-1) * embChannel (1-a) 1 e t J + (-1) * embChannel (1-a) (-1) e t J +
-      embChannel (2-a) 0 e t J + (-2) * embChannel 0 0 e t J +
-      ((K : ℝ) + 2) * embFillerChannel e t J := by
+      embChannel (2-a) 0 e t J +
+      (K : ℝ) * embFillerChannel e t J := by
   have hR (E : ℝ) (j : ℤ) : EmbInt
       (fun v => embBalRay E j J v * tp12_partition_probe e t J v)
       (∫ v in Ioi (0:ℝ), embBalRay E j J v * tp12_partition_probe e t J v) :=
@@ -294,19 +286,17 @@ theorem emb_background_channel (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j
       (∫ w, tp12_partition_probe e t J w ∂embChi) :=
     ⟨hdg.probe_integrable (fun _ => tp12c_directBalance_measurable) e t J,
       (embChi_probe e t J).symm⟩
-  have h := ((((((((EmbInt.sum I (fun i => (hR (z i) (j i)).const_mul (n i))).add
+  have h := (((((((EmbInt.sum I (fun i => (hR (z i) (j i)).const_mul (n i))).add
     (hR (-a) 0)).add ((hR (1-a) 1).const_mul (-1))).add
-    ((hR (1-a) (-1)).const_mul (-1))).add (hR (2-a) 0)).add
-    ((hR 0 0).const_mul (-2))).add (hF.const_mul ((K : ℝ) + 2))).add
+    ((hR (1-a) (-1)).const_mul (-1))).add (hR (2-a) 0)).add (hF.const_mul (K : ℝ))).add
     (hD.const_mul (-tp12c_signedSpinMass I n j J)))
-  have he : (fun v => embBackground I n z j a (K+2) J v * tp12_partition_probe e t J v) =
+  have he : (fun v => embBackground I n z j a K J v * tp12_partition_probe e t J v) =
       fun v => (∑ i ∈ I, n i * (embBalRay (z i) (j i) J v * tp12_partition_probe e t J v)) +
         embBalRay (-a) 0 J v * tp12_partition_probe e t J v +
         (-1) * (embBalRay (1-a) 1 J v * tp12_partition_probe e t J v) +
         (-1) * (embBalRay (1-a) (-1) J v * tp12_partition_probe e t J v) +
         embBalRay (2-a) 0 J v * tp12_partition_probe e t J v +
-        (-2) * (embBalRay 0 0 J v * tp12_partition_probe e t J v) +
-        ((K : ℝ) + 2) * (tp12e_filler J v * tp12_partition_probe e t J v) +
+        (K : ℝ) * (tp12e_filler J v * tp12_partition_probe e t J v) +
         (-tp12c_signedSpinMass I n j J) *
           (tp12c_directBalance v * tp12_partition_probe e t J v) := by
     funext v
@@ -323,12 +313,10 @@ theorem emb_background_channel (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j
     unfold embBackground tp12e_background
     rw [emb_correctedSeed_expand]
     unfold embBalRay
-    rw [embImageRay_zero]
-    push_cast
     ring
   rw [tp12e_halfline_measure]
   change _ + (∫ v in Ioi (0:ℝ),
-    embBackground I n z j a (K+2) J v * tp12_partition_probe e t J v) = _
+    embBackground I n z j a K J v * tp12_partition_probe e t J v) = _
   rw [he, h.2, emb_seed_row]
   let q := ∫ w, tp12_partition_probe e t J w ∂embChi
   have hc (E : ℝ) (k : ℤ) : embChannel E k e t J =
@@ -342,18 +330,19 @@ theorem emb_background_channel (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j
   simp only [hc]
   have hmass : tp12c_signedSpinMass I n j J * q =
       (∑ i ∈ I, n i * (if J = j i then q else 0)) -
-        (if J = 1 then q else 0) - (if J = -1 then q else 0) := by
+        (if J = 1 then q else 0) - (if J = -1 then q else 0) +
+        2 * (if J = 0 then q else 0) := by
+    have hI : (∑ i ∈ I, if j i = J then n i else 0) * q =
+        ∑ i ∈ I, n i * (if J = j i then q else 0) := by
+      rw [Finset.sum_mul]
+      apply Finset.sum_congr rfl
+      intro i _
+      by_cases hk : J = j i
+      · rw [if_pos hk.symm, if_pos hk]
+      · rw [if_neg (Ne.symm hk), if_neg hk, zero_mul, mul_zero]
     unfold tp12c_signedSpinMass
-    rw [sub_mul, sub_mul, Finset.sum_mul]
-    congr 1
-    · congr 1
-      · apply Finset.sum_congr rfl
-        intro i _
-        by_cases hk : J = j i
-        · rw [if_pos hk.symm, if_pos hk]
-        · rw [if_neg (Ne.symm hk), if_neg hk, zero_mul, mul_zero]
-      · split_ifs <;> simp
-    · split_ifs <;> simp
+    rw [add_mul, sub_mul, sub_mul, hI]
+    simp only [ite_mul, mul_ite, one_mul, zero_mul, mul_zero]
   have hatoms : (∑ i ∈ I, n i * ((if J = j i then tp11_fixed_probe e t (j i) (z i) else 0) -
         (if J = j i then q else 0) +
         ∫ v in Ioi (0:ℝ), embBalRay (z i) (j i) J v * tp12_partition_probe e t J v)) =
@@ -368,7 +357,8 @@ theorem emb_background_channel (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j
   have hmass' : -tp12c_signedSpinMass I n j J *
       (∫ w, tp12_partition_probe e t J w ∂embChi) =
       -((∑ i ∈ I, n i * (if J = j i then q else 0)) -
-        (if J = 1 then q else 0) - (if J = -1 then q else 0)) := by
+        (if J = 1 then q else 0) - (if J = -1 then q else 0) +
+        2 * (if J = 0 then q else 0)) := by
     rw [← hmass, neg_mul]
   rw [hatoms, hmass']
   unfold embFillerChannel
@@ -394,27 +384,26 @@ theorem emb_background_S (I : Finset ℕ) (a : ℝ) (z n : ℕ → ℝ) (j : ℕ
     let S := tp12e_combinedDiscrete (tp12c_physicalSeedDiscrete I a z n j) K
     Real.sqrt (tp12e_Spoint t).val.2 *
       tsum (fun J : ℤ => tp11_fixed_signed_row S e (tp12e_Spoint t) J +
-        (∫ u, embBackground I n z j a (K+2) J u *
+        (∫ u, embBackground I n z j a K J u *
           tp12_partition_probe e (tp12e_Spoint t) J u ∂μh)) =
     Real.sqrt t.val.2 *
       tsum (fun J : ℤ => tp11_fixed_signed_row S e t J +
-        (∫ u, embBackground I n z j a (K+2) J u * tp12_partition_probe e t J u ∂μh)) := by
+        (∫ u, embBackground I n z j a K J u * tp12_partition_probe e t J u ∂μh)) := by
   dsimp only
   have hval (t : EmbTau) : Real.sqrt t.val.2 *
       tsum (fun J : ℤ => tp11_fixed_signed_row
         (tp12e_combinedDiscrete (tp12c_physicalSeedDiscrete I a z n j) K) e t J +
-        (∫ u, embBackground I n z j a (K+2) J u * tp12_partition_probe e t J u ∂μh)) =
+        (∫ u, embBackground I n z j a K J u * tp12_partition_probe e t J u ∂μh)) =
       (∑ i ∈ I, n i * embTheta embChi (j i) (z i) e t) + embTheta embChi 0 (-a) e t +
         (-1) * embTheta embChi 1 (1-a) e t + (-1) * embTheta embChi (-1) (1-a) e t +
-        embTheta embChi 0 (2-a) e t + (-2) * embTheta embChi 0 0 e t +
-        ((K : ℝ) + 2) * tp12e_fullFiller e t := by
+        embTheta embChi 0 (2-a) e t +
+        (K : ℝ) * tp12e_fullFiller e t := by
     simp only [emb_background_channel]
     have hC (E : ℝ) (k : ℤ) := (embChannel_summable E k e t).hasSum
-    have h := (((((((hasSum_sum (s := I) (fun i _ => (hC (z i) (j i)).mul_left (n i))).add
+    have h := ((((((hasSum_sum (s := I) (fun i _ => (hC (z i) (j i)).mul_left (n i))).add
       (hC (-a) 0)).add ((hC (1-a) 1).mul_left (-1))).add
       ((hC (1-a) (-1)).mul_left (-1))).add (hC (2-a) 0)).add
-      ((hC 0 0).mul_left (-2))).add
-      ((embFillerChannel_summable e t).hasSum.mul_left ((K : ℝ) + 2)))
+      ((embFillerChannel_summable e t).hasSum.mul_left (K : ℝ)))
     rw [h.tsum_eq]
     simp only [← embChannel_tsum, ← embFillerChannel_tsum]
     have hd : (∑ i ∈ I, n i * (Real.sqrt t.val.2 * ∑' J, embChannel (z i) (j i) e t J)) =

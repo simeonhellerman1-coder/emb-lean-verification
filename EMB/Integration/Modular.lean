@@ -89,15 +89,15 @@ theorem emb_modular_completion (I : Finset ℕ)
     (hl : ∃ i ∈ I, 1 ≤ n i ∧ z i + (j i : ℝ) < -a/4)
     (hh : ∃ i ∈ I, 1 ≤ n i ∧ z i - (j i : ℝ) < -a/4) :
     ∃ N : ℕ, ∀ K : ℕ, N ≤ K → ∃ P : NormalizedInputs ℤ,
-      P.p0 = embBackground I n z j a (K + 2) ∧ P.W = tp12e_W ∧
+      P.p0 = embBackground I n z j a K ∧ P.W = tp12e_W ∧
       EmbModularSpectrum P embKernels
         (tp12e_combinedDiscrete (tp12c_physicalSeedDiscrete I a z n j) K) := by
   obtain ⟨N, hN⟩ := tp12c_gateD_manuscript_certificate I z n j a ha hn hp hm hl hh
   refine ⟨N, fun K hK => ?_⟩
-  obtain ⟨hpos, hrec, hsum, hbudget, -⟩ := hN (K + 2) (by omega)
-  let P := embInputs I n z j a (K + 2) hpos hrec hsum
+  obtain ⟨hpos, hrec, hsum, hbudget, -⟩ := hN K hK
+  let P := embInputs I n z j a K hpos hrec hsum
   have hg : EmbGrowth (fun J u => P.p0 J u + P.W J u) :=
-    embUpper_growth I n z j a (K + 2)
+    embUpper_growth I n z j a K
   have hmeas : ∀ J, Measurable (fun u => P.p0 J u + P.W J u) :=
     fun J => (P.p0meas J).add (P.Wmeas J)
   let act : Bool → EmbTau → EmbTau := fun b => if b then tp12e_Spoint else tp11_translation

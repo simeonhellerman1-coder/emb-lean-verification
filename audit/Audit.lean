@@ -34,3 +34,5 @@ run_cmd do
   logInfo m!"TARGETS {targets.length} MISSING {missing}"
 
 #print axioms WP14.Terminal.emb_modular_completion
+
+#print axioms EMB.principal_result

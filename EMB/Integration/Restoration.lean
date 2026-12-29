@@ -83,6 +83,7 @@ theorem embPsi_eq (e : Bool) (t : EmbTau) (j : ℤ) (E F : ℝ) :
     change Real.sqrt t.val.2 * _ * _ = _
     rw [mul_assoc]
     congr 1
+    dsimp only [embTorus]
     rw [← integral_sub (embImageRay_integrable E j J t.val.2 t.property)
       (embImageRay_integrable F j J t.val.2 t.property), ← integral_mul_const]
     congr 1
@@ -116,13 +117,22 @@ theorem embPsi_S (e : Bool) (t : EmbTau) (j : ℤ) (E F : ℝ) :
 
 /-! ### Averaging over a probability distribution on the ray -/
 
+theorem emb_measurable_flip (k : ℝ → ℝ → ℝ)
+    (h : Measurable (fun z : ℝ × ℝ => k z.1 z.2)) :
+    Measurable (fun p : ℝ × ℝ => k p.2 p.1) :=
+  h.comp measurable_swap
+
 theorem embImageRay_joint (j J : ℤ) :
     Measurable (fun p : ℝ × ℝ => embImageRay (|(j : ℝ)| + p.1^2) j J p.2) := by
-  have h1 : Measurable (fun p : ℝ × ℝ => embKernels.k J j p.2 p.1) :=
-    (embKernels.joint J j).comp measurable_swap
+  have h1 := emb_measurable_flip (embKernels.k J j) (embKernels.joint J j)
   have h2 : Measurable (fun p : ℝ × ℝ => tp12e_W J p.2) :=
     (tp12e_W_measurable J).comp measurable_snd
-  simpa only [emb_imageRay_eq_kernel] using h2.mul h1
+  have he : (fun p : ℝ × ℝ => embImageRay (|(j : ℝ)| + p.1^2) j J p.2) =
+      fun p : ℝ × ℝ => tp12e_W J p.2 * embKernels.k J j p.2 p.1 := by
+    funext p
+    exact emb_imageRay_eq_kernel J j p.2 p.1
+  rw [he]
+  exact h2.mul h1
 
 section Average
 variable (ν : Measure ℝ) [IsProbabilityMeasure ν] (R : ℝ) (hR : 0 ≤ R)
@@ -282,7 +292,10 @@ theorem embTheta_eq_average (e : Bool) (t : EmbTau) :
   have hprobe (w : ℝ) : tp11_fixed_probe e t j (|(j : ℝ)| + w^2) =
       tp12_partition_probe e t j w := rfl
   simp only [hprobe]
-  rw [integral_add (((integrable_const _).sub hp).const_mul _) htail, integral_const_mul,
+  have hhead : Integrable (fun w => Real.sqrt t.val.2 *
+      (tp11_fixed_probe e t j E - tp12_partition_probe e t j w)) ν :=
+    ((integrable_const _).sub hp).const_mul _
+  rw [integral_add hhead htail, integral_const_mul,
     integral_sub (integrable_const _) hp, ← hswap]
   unfold embTheta
   congr 1

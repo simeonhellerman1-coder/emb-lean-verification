@@ -1,0 +1,34 @@
+name: Tower P XIII insurance snapshot 20270102 R02
+on:
+  push:
+    branches:
+      - insurance/tower-p-xiii-20270102-r02
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Create source archives and complete Git bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p backup mirrors
+          for repo in emb-lean-verification emb-formal-verification schauder-lean; do
+            git clone --mirror --quiet "https://github.com/simeonhellerman1-coder/${repo}.git" "mirrors/${repo}.git"
+            git -C "mirrors/${repo}.git" bundle create "../../backup/${repo}-ALL-REFS-20270102.bundle" --all
+            git --git-dir="mirrors/${repo}.git" archive --format=zip --output="backup/${repo}-default-tree-20270102.zip" HEAD
+            git --git-dir="mirrors/${repo}.git" show-ref > "backup/${repo}-refs-20270102.txt"
+          done
+          git --git-dir=mirrors/emb-lean-verification.git archive --format=zip --output=backup/emb-lean-verification-GATE-A-R82b-42d2c5b3.zip 42d2c5b3cb7883203f7e2734e625b28e0ab809d1
+          git --git-dir=mirrors/emb-lean-verification.git archive --format=zip --output=backup/emb-lean-verification-GATE-A-R79b-e999420d.zip e999420d333975b205f6f8a909b6e8e64afaee7a
+          git --git-dir=mirrors/emb-formal-verification.git archive --format=zip --output=backup/emb-formal-verification-v1.0.0.zip v1.0.0
+          git --git-dir=mirrors/schauder-lean.git archive --format=zip --output=backup/schauder-lean-17e69dc9.zip 17e69dc9e45027bc4bbfb155b66b393a032eddf5
+          (cd backup && sha256sum *.bundle *.zip *.txt > SHA256SUMS-REPOSITORIES.txt)
+      - name: Upload repository insurance
+        uses: actions/upload-artifact@v4
+        with:
+          name: tower-p-xiii-repositories-20270102-r02
+          path: backup/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
